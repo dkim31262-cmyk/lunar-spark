@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import type { Scene, Spot } from "@/lib/lunar/atlas/scene";
+import type { LandmarkView, Scene, Spot } from "@/lib/lunar/atlas/scene";
 import type { Focus, Mark } from "@/lib/lunar/atlas/types";
 
 // Isometric cutaway: x runs down-right along the right wall, y runs down-left along the
@@ -107,7 +107,27 @@ const SPOTS: Record<Spot, Place> = {
   nook: { at: [1.35, 5.9, 0], stand: [1.35, 5.9, 0], facing: "left" },
   door: { at: [6.6, 1.5, 0], stand: [6.6, 1.5, 0], facing: "back" },
   center: { at: [4.4, 5.0, 0], stand: [4.4, 5.0, 0], facing: "front" },
+  lantern: { at: [5.0, 6.2, 0], stand: [5.0, 6.2, 0], facing: "front" },
 };
+
+// Holes keep to the open floor at the front right, shadows to the front left.
+const HOLE_AT: [number, number][] = [
+  [7.25, 3.7],
+  [7.2, 5.55],
+  [6.9, 7.35],
+];
+const SHADOW_AT: [number, number][] = [
+  [2.0, 6.8],
+  [4.6, 7.5],
+  [1.6, 5.0],
+];
+
+function landmarkAt(v: LandmarkView): [number, number] {
+  const slots = v.kind === "hole" ? HOLE_AT : SHADOW_AT;
+  const [x, y] = slots[v.index % slots.length];
+  const round = Math.floor(v.index / slots.length);
+  return [x + round * 0.3, y - round * 0.3];
+}
 
 const ORB: Record<Focus | "none", [number, number, number]> = {
   window: [0.5, 2.5, 3.0],
@@ -118,8 +138,184 @@ const ORB: Record<Focus | "none", [number, number, number]> = {
   cushion: [1.3, 3.0, 1.8],
   door: [6.6, 0.8, 2.5],
   plant: [1.4, 6.5, 1.9],
+  lantern: [5.2, 6.0, 2.2],
   none: [4.5, 4.6, 2.8],
 };
+
+function Lantern({ x, y, lit }: { x: number; y: number; lit: boolean }) {
+  return (
+    <g transform={`translate(${x.toFixed(1)},${y.toFixed(1)})`}>
+      {lit ? <circle r="24" cy="-8" fill="url(#atl-halo)" opacity="0.95" /> : null}
+      <path d="M-4,-17 Q0,-23 4,-17" fill="none" stroke="#c8a35c" strokeWidth="1.2" />
+      <rect x="-5" y="-17" width="10" height="3" rx="1" fill="#2b2318" />
+      <rect
+        x="-4.5"
+        y="-14"
+        width="9"
+        height="11"
+        rx="2"
+        fill={lit ? "#ffe2b0" : "#3a3a44"}
+        stroke="#c8a35c"
+        strokeWidth="0.8"
+      />
+      {lit ? <circle cy="-8.5" r="2.2" fill="#fff6e0" /> : null}
+      <rect x="-6" y="-3" width="12" height="3" rx="1" fill="#2b2318" />
+    </g>
+  );
+}
+
+function Hole({ v, c }: { v: LandmarkView; c: Pt }) {
+  const [cx, cy] = c;
+  const ladder = [0, 1, 2, 3, 4];
+  return (
+    <g>
+      <ellipse
+        cx={cx}
+        cy={cy}
+        rx="27"
+        ry="13.5"
+        fill="#04060c"
+        stroke="#3a4660"
+        strokeWidth="1.4"
+      />
+      <ellipse cx={cx} cy={cy + 2.5} rx="21" ry="9.5" fill="#000" />
+      {v.verdict === "shelter" ? (
+        <g>
+          <ellipse cx={cx} cy={cy + 2} rx="20" ry="9" fill="url(#atl-pitglow)" />
+          <ellipse cx={cx - 5} cy={cy + 4} rx="7" ry="3" fill="#3a427a" />
+          <line
+            x1={cx + 6}
+            y1={cy + 6}
+            x2={cx + 10}
+            y2={cy - 20}
+            stroke="#c8a35c"
+            strokeWidth="1.3"
+          />
+          <line
+            x1={cx + 13}
+            y1={cy + 6}
+            x2={cx + 17}
+            y2={cy - 20}
+            stroke="#c8a35c"
+            strokeWidth="1.3"
+          />
+          {ladder.map((k) => (
+            <line
+              key={k}
+              x1={cx + 6.6 + k * 0.7}
+              y1={cy + 2 - k * 5}
+              x2={cx + 13.6 + k * 0.7}
+              y2={cy + 2 - k * 5}
+              stroke="#c8a35c"
+              strokeWidth="1"
+            />
+          ))}
+        </g>
+      ) : null}
+      {v.verdict === "close" ? (
+        <g>
+          {[
+            [-31, 0],
+            [31, 0],
+            [0, 16],
+            [-18, 12],
+            [18, 12],
+          ].map(([dx, dy]) => (
+            <line
+              key={`${dx},${dy}`}
+              x1={cx + dx}
+              y1={cy + dy}
+              x2={cx + dx}
+              y2={cy + dy - 11}
+              stroke="#8a7650"
+              strokeWidth="1.6"
+            />
+          ))}
+          <ellipse
+            cx={cx}
+            cy={cy - 8}
+            rx="31"
+            ry="15.5"
+            fill="none"
+            stroke="#c8a35c"
+            strokeWidth="1.1"
+          />
+          <polygon
+            points={`${cx + 36},${cy + 4} ${cx + 48},${cy - 2} ${cx + 44},${cy - 26} ${cx + 32},${cy - 20}`}
+            fill="#5a4330"
+            stroke="#c8a35c"
+            strokeOpacity="0.5"
+          />
+        </g>
+      ) : null}
+      {v.verdict !== "shelter" ? (
+        <Lantern x={cx - 31} y={cy - 2} lit={v.lit || v.verdict !== "unlit"} />
+      ) : null}
+      {v.lit ? (
+        <ellipse cx={cx} cy={cy} rx="44" ry="22" fill="url(#atl-halo)" opacity="0.55" />
+      ) : null}
+    </g>
+  );
+}
+
+function Shadow({ v, c }: { v: LandmarkView; c: Pt }) {
+  const [cx, cy] = c;
+  const d = `M${cx - 46},${cy} C${cx - 44},${cy - 16} ${cx - 10},${cy - 22} ${cx + 8},${cy - 18} C${cx + 30},${cy - 16} ${cx + 48},${cy - 8} ${cx + 44},${cy + 4} C${cx + 40},${cy + 16} ${cx + 6},${cy + 22} ${cx - 14},${cy + 18} C${cx - 34},${cy + 14} ${cx - 48},${cy + 10} ${cx - 46},${cy} Z`;
+  const toward = P(4.6, 5.0, 0);
+  return (
+    <g>
+      <path d={d} fill="#000" opacity="0.42" />
+      {v.verdict === "shade" ? (
+        <g>
+          <path d={d} fill="#1f5a5a" opacity="0.45" />
+          {[
+            [-22, -4],
+            [-6, 6],
+            [12, -8],
+            [26, 3],
+          ].map(([dx, dy]) => (
+            <ellipse
+              key={`${dx},${dy}`}
+              cx={cx + dx}
+              cy={cy + dy}
+              rx="5"
+              ry="2.4"
+              fill="#bfe3d4"
+              opacity="0.28"
+            />
+          ))}
+          <ellipse
+            cx={cx - 2}
+            cy={cy + 1}
+            rx="9"
+            ry="4"
+            fill="#2c3360"
+            stroke="#c8a35c"
+            strokeOpacity="0.4"
+          />
+        </g>
+      ) : null}
+      {v.verdict === "step-out"
+        ? [0.42, 0.6, 0.78].map((t) => {
+            const x = cx + (toward[0] - cx) * t;
+            const y = cy + (toward[1] - cy) * t;
+            return (
+              <g key={t}>
+                <ellipse cx={x} cy={y} rx="14" ry="7" fill="url(#atl-halo)" />
+                <ellipse cx={x} cy={y} rx="6" ry="3" fill="#efdca6" opacity="0.85" />
+              </g>
+            );
+          })
+        : null}
+      {v.verdict !== "shade" && v.verdict !== "step-out" ? (
+        <Lantern x={cx + 44} y={cy - 6} lit={v.lit || v.verdict !== "unlit"} />
+      ) : null}
+      {v.lit ? (
+        <ellipse cx={cx} cy={cy} rx="54" ry="26" fill="url(#atl-halo)" opacity="0.5" />
+      ) : null}
+    </g>
+  );
+}
 
 const BODY = "#b9a7e6";
 const LEGS = "#3c355f";
@@ -233,11 +429,20 @@ export function Room({
   const horizon = scene.sea > 0 ? 194 : scene.sea < 0 ? 224 : 206;
   const moonFrac = scene.moon;
   const lampAt = P(6.1, 2.4, 3.45);
+  const litView = scene.landmarks.find((l) => l.lit);
+  const litAt = litView ? landmarkAt(litView) : null;
   const spot = SPOTS[scene.spot];
-  const place = scene.pose === "stand" ? spot.stand : spot.at;
+  let place = scene.pose === "stand" ? spot.stand : spot.at;
+  if (scene.spot === "lantern" && litAt && litView) {
+    place =
+      litView.kind === "hole"
+        ? [litAt[0] - 1.0, litAt[1] - 0.3, 0]
+        : [litAt[0] + 1.1, litAt[1] - 0.5, 0];
+  }
   const seat = scene.pose === "rest" ? P(0.55, 3.3, 0.74) : P(...place);
   const floorUnder = scene.pose === "rest" ? P(0.55, 3.3, 0) : P(place[0], place[1], 0);
-  const orb = P(...ORB[scene.lit ?? "none"]);
+  const orb =
+    scene.lit === "lantern" && litAt ? P(litAt[0], litAt[1], 1.7) : P(...ORB[scene.lit ?? "none"]);
   const starPts = scene.stars.map((s) => P(0.5 + 4.9 * s.u, 0, 4.95 - 2.4 * s.v));
   const tc = P(0.95, 6.88, 0.62);
   const lit = scene.lit;
@@ -280,6 +485,10 @@ export function Room({
           <stop offset="0" stopColor="#ffd9ae" stopOpacity="0.85" />
           <stop offset="0.35" stopColor="#d89472" stopOpacity="0.35" />
           <stop offset="1" stopColor="#d89472" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="atl-pitglow">
+          <stop offset="0" stopColor="#f6c478" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#f6c478" stopOpacity="0.05" />
         </radialGradient>
         <radialGradient id="atl-fog">
           <stop offset="0" stopColor="#d4dfec" stopOpacity="0.9" />
@@ -590,6 +799,40 @@ export function Room({
           opacity="0.28"
         />
       ) : null}
+
+      {/* holes and shadows (the Lantern): lit and named by the person, never filled */}
+      {scene.landmarks.map((v) => {
+        const at = landmarkAt(v);
+        const c = P(at[0], at[1], 0);
+        const pseudo: Mark = { id: v.id, kind: "line", text: v.bi.en, bi: v.bi, turn: 0 };
+        return (
+          <g
+            key={v.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`${v.bi.th} / ${v.bi.en}`}
+            className="atl-hit"
+            onClick={() => onMark(pseudo)}
+            onKeyDown={(e) => press(e, () => onMark(pseudo))}
+          >
+            <g transform={`translate(${c[0]},${c[1]}) scale(0.8) translate(${-c[0]},${-c[1]})`}>
+              {v.kind === "hole" ? <Hole v={v} c={c} /> : <Shadow v={v} c={c} />}
+            </g>
+            <ellipse cx={c[0]} cy={c[1]} rx="40" ry="20" fill="transparent" />
+            {picked === v.id ? (
+              <ellipse
+                cx={c[0]}
+                cy={c[1]}
+                rx="50"
+                ry="25"
+                fill="none"
+                stroke="#efdca6"
+                strokeOpacity="0.7"
+              />
+            ) : null}
+          </g>
+        );
+      })}
 
       {/* the desk (mind): what happened on the left tray, what was guessed on the right */}
       {lit === "desk" ? (

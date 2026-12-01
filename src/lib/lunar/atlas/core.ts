@@ -5,15 +5,18 @@
 import { SIT_IDS, type SitId } from "../canon.ts";
 import { messages } from "../i18n.ts";
 import { scanWords } from "./guard.ts";
-import { getMove, MOVES } from "./moves.ts";
+import { getMove, LANTERN, MOVES } from "./moves.ts";
 import {
   STAGES,
   TIDES,
+  VERDICTS,
   type AtlasState,
   type Bi,
   type Effect,
   type GuardLevel,
   type GuardReason,
+  type Landmark,
+  type LandmarkKind,
   type Lang,
   type Mark,
   type MarkKind,
@@ -27,6 +30,27 @@ export const ATLAS_KEY = "lunar_spark_atlas_v0";
 export const BASE = { heard: 0.15, clarity: 0.2, openness: 0.15 } as const;
 const MAX_MARKS = 60;
 const MAX_WORDS = 140;
+const MAX_LANDMARKS = 6;
+const FIRST_QUESTION: Record<LandmarkKind, string> = {
+  hole: "walk-or-fall",
+  shadow: "cool-or-block",
+};
+const LANTERN_WAIT: Bi = {
+  th: "ตอนนี้ขอประคองก่อน ตะเกียงจะรออยู่ตรงนี้",
+  en: "Let's steady first. The lantern will wait right here.",
+};
+const LANTERN_LATER: Bi = {
+  th: "วันนี้ห้องขอแค่อยู่เป็นเพื่อน ตะเกียงจะรอคุณในวันอื่น",
+  en: "Today the room only keeps you company. The lantern will wait for another day.",
+};
+const LANTERN_TIDE: Bi = {
+  th: "ก่อนถือตะเกียง ขอดูระดับน้ำก่อน",
+  en: "Before we hold the lantern, let's check the tide.",
+};
+const LANTERN_FULL: Bi = {
+  th: "แผนที่เก็บหลุมและเงาไว้หกที่แล้ว ลองส่องที่เดิมอีกครั้งไหม",
+  en: "The map already holds six holes and shadows. Shall we light one from before?",
+};
 const NEXT: Partial<Record<Stage, Stage>> = {
   relate: "reason",
   reason: "meaning",
@@ -58,6 +82,9 @@ export function createAtlas(): AtlasState {
     ack: null,
     inputOpen: false,
     compass: false,
+    landmarks: [],
+    lit: null,
+    pendingKind: null,
   };
 }
 
@@ -79,6 +106,7 @@ function copy(s: AtlasState): AtlasState {
     used: [...s.used],
     guard: { ...s.guard },
     doorFrom: s.doorFrom ? { ...s.doorFrom } : null,
+    landmarks: s.landmarks.map((l) => ({ ...l, signs: { ...l.signs } })),
   };
 }
 
@@ -102,7 +130,11 @@ function addMark(s: AtlasState, kind: MarkKind, text: string, bi?: Bi) {
   s.marks = [...s.marks, mark].slice(-MAX_MARKS);
 }
 
-function apply(s: AtlasState, eff: Effect) {
+function litLandmark(s: AtlasState): Landmark | undefined {
+  return s.lit ? s.landmarks.find((l) => l.id === s.lit) : undefined;
+}
+
+function apply(s: AtlasState, eff: Effect, at?: { move: string; reply: string }) {
   s.heard = up(s.heard, eff.heard);
   s.clarity = up(s.clarity, eff.clarity);
   s.openness = up(s.openness, eff.openness);
@@ -118,6 +150,22 @@ function apply(s: AtlasState, eff: Effect) {
   if (eff.flag === "heavier") s.heavier += 1;
   if (eff.guard === "now") s.guard = { level: "now", reason: "asked" };
   if (eff.guard === "open") s.guard = { level: "open", reason: null };
+  if (eff.landmark) s.pendingKind = eff.landmark;
+  const lm = litLandmark(s);
+  // Only the person's own answer changes a landmark; Luna never fills, closes or removes one.
+  if (lm && eff.sign && at) lm.signs = { ...lm.signs, [at.move]: at.reply };
+  if (lm && eff.verdict) lm.verdict = eff.verdict;
+}
+
+/** Light a landmark named before: the newest still undecided, else the newest of all. */
+function relight(s: AtlasState): AtlasState | null {
+  const open = [...s.landmarks]
+    .reverse()
+    .find((l) => l.verdict === "unlit" || l.verdict === "unknown");
+  const lm = open ?? s.landmarks[s.landmarks.length - 1];
+  if (!lm) return null;
+  s.lit = lm.id;
+  return show(s, FIRST_QUESTION[lm.kind], "meaning");
 }
 
 function show(s: AtlasState, id: string, stage: Stage): AtlasState {
@@ -193,6 +241,10 @@ function route(s: AtlasState, eff: Effect): AtlasState {
     s.guard = { level: "pause", reason: "loop" };
     return show(s, "pause", "regulate");
   }
+  if (eff.revisit && !rough(s.tide) && !s.afterDoor) {
+    const lit = relight(s);
+    if (lit) return lit;
+  }
   if (eff.then) {
     const m = getMove(eff.then);
     if (m && (m.anyTide || m.stage === "regulate" || !rough(s.tide))) {
@@ -234,7 +286,7 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
     }
     case "reply": {
       const move = getMove(s.move);
-      const reply = move?.replies.find((r) => r.id === sig.reply);
+      const reply = move?.replies.find((r) => r.id === sig.reply && (!r.when || r.when(prev)));
       if (!move || !reply) return prev;
       if (move.id === "door" || move.id === "door-now") return step(prev, { kind: "return" });
       if (reply.input && move.words) {
@@ -243,7 +295,7 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
       }
       s.turn += 1;
       if (reply.mark) addMark(s, reply.mark, reply.label.en, reply.label);
-      apply(s, reply.effect);
+      apply(s, reply.effect, { move: move.id, reply: reply.id });
       if (reply.ack) s.ack = reply.ack;
       if (reply.action === "rest") return toRest(s);
       if (reply.action === "door") return toDoor(s, "human");
@@ -268,6 +320,26 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
       if (scan.level === "ask") {
         s.guard = { level: "ask", reason: "ask" };
         return show(s, "ask", keep(s.stage));
+      }
+      if (move?.words?.creates === "landmark") {
+        if (s.landmarks.length >= MAX_LANDMARKS) {
+          s.ack = LANTERN_FULL;
+          return route(s, { revisit: true });
+        }
+        const kind: LandmarkKind = s.pendingKind ?? "hole";
+        const lm: Landmark = {
+          id: `${kind}-${s.visit}-${s.turn}`,
+          kind,
+          name: text.slice(0, 60),
+          verdict: "unlit",
+          signs: {},
+          turn: s.turn,
+          visit: s.visit,
+        };
+        s.landmarks = [...s.landmarks, lm];
+        s.lit = lm.id;
+        s.pendingKind = null;
+        return show(s, FIRST_QUESTION[kind], "meaning");
       }
       if (move?.words) {
         addMark(s, move.words.slot, text);
@@ -335,11 +407,31 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
       s.turn += 1;
       return route(s, { next: "meaning" });
     }
+    case "lantern": {
+      if (s.stage === "arrive" || s.stage === "door" || s.move === "ask") return prev;
+      s.turn += 1;
+      s.inputOpen = false;
+      s.compass = false;
+      if (s.afterDoor) {
+        s.ack = LANTERN_LATER;
+        return route(s, {});
+      }
+      if (rough(s.tide)) {
+        s.ack = LANTERN_WAIT;
+        return route(s, {});
+      }
+      if (s.tide === "unknown" && !s.used.includes("tide")) {
+        s.ack = LANTERN_TIDE;
+        return show(s, "tide", keep(s.stage));
+      }
+      return show(s, "notice", "meaning");
+    }
     case "new-visit": {
       const n = createAtlas();
       n.visit = s.visit + 1;
       n.turn = s.turn;
       n.marks = s.marks;
+      n.landmarks = s.landmarks;
       n.openness = round(Math.max(BASE.openness, s.openness * 0.85));
       return n;
     }
@@ -387,7 +479,9 @@ function named(sitting: SitId[], lang: Lang): string {
 
 /** Luna's line for the current move, in one language. */
 export function sayFor(move: Move, s: AtlasState, lang: Lang): string {
-  return move.say[lang].replace("{named}", named(s.sitting, lang));
+  const lm = litLandmark(s);
+  const place = lm ? ` “${lm.name}” ` : " ";
+  return move.say[lang].replace("{named}", named(s.sitting, lang)).replace("{place}", place);
 }
 
 export function currentMove(s: AtlasState): Move | null {
@@ -427,6 +521,33 @@ export function normalizeAtlas(raw: unknown): AtlasState {
   if (!move) stage = "arrive";
   const from =
     r.doorFrom && typeof r.doorFrom === "object" ? (r.doorFrom as Record<string, unknown>) : null;
+  const landmarks: Landmark[] = Array.isArray(r.landmarks)
+    ? (r.landmarks as unknown[])
+        .filter((x): x is Landmark => {
+          if (!x || typeof x !== "object") return false;
+          const l = x as Landmark;
+          return (
+            typeof l.id === "string" &&
+            (l.kind === "hole" || l.kind === "shadow") &&
+            typeof l.name === "string" &&
+            (VERDICTS as readonly string[]).includes(l.verdict)
+          );
+        })
+        .map((l) => ({
+          id: l.id,
+          kind: l.kind,
+          name: oneLine(l.name).slice(0, 60),
+          verdict: l.verdict,
+          signs: Object.fromEntries(
+            Object.entries(l.signs && typeof l.signs === "object" ? l.signs : {}).filter(
+              ([k, v]) => typeof k === "string" && typeof v === "string",
+            ),
+          ),
+          turn: int(l.turn, 0),
+          visit: Math.max(1, int(l.visit, 1)),
+        }))
+        .slice(-MAX_LANDMARKS)
+    : [];
   return {
     ...base,
     turn: int(r.turn, 0),
@@ -459,16 +580,20 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     ack: null,
     inputOpen: false,
     compass: false,
+    landmarks,
+    lit: typeof r.lit === "string" && landmarks.some((l) => l.id === r.lit) ? r.lit : null,
+    pendingKind: r.pendingKind === "hole" || r.pendingKind === "shadow" ? r.pendingKind : null,
   };
 }
 
-export type PartnerHint = { stage: Stage; tide: Tide };
+export type PartnerHint = { stage: Stage; tide: Tide; lantern?: boolean };
 
 export function partnerHint(raw: unknown): PartnerHint | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (!isStage(r.stage) || !isTide(r.tide) || r.stage === "arrive") return null;
-  return { stage: r.stage, tide: r.tide };
+  const lantern = typeof r.move === "string" && LANTERN.has(r.move);
+  return lantern ? { stage: r.stage, tide: r.tide, lantern } : { stage: r.stage, tide: r.tide };
 }
 
 /** One line for the Healing Partner's system prompt: the live model obeys the sequence law too. */
@@ -482,6 +607,9 @@ export function partnerLine(hint: PartnerHint | null): string {
     return `${head} They chose rest. Keep it brief and do not open new topics.`;
   if (hint.tide === "high" || hint.tide === "low" || hint.stage === "regulate") {
     return `${head} This turn: attunement and grounding only (axes 1 and 4). Do not analyse thoughts, beliefs or meaning yet.`;
+  }
+  if (hint.lantern) {
+    return `${head} They are holding a lantern to a hole or a shadow they named. Help them see what it does for them, without filling, fixing or dissolving it. The verdict is theirs: a shelter, a hole to close slowly, shade, a shadow to step out of, or not yet.`;
   }
   if (hint.stage === "reason") {
     return `${head} This turn: at most one thought move (axis 2): separate what happened from what the mind guessed, or defusion. Never dispute the thought.`;

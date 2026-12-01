@@ -925,6 +925,294 @@ export const MOVES: Move[] = [
     ),
     basis: "Lunar Spark Compass law: professional support is never a prerequisite",
   },
+  // ── The Lantern · holes and shadows ─────────────────────────────────────
+  // Luna perceives by invitation, never by inference. It holds a lantern to what the person
+  // names, asks what it does for them, and the person says what it is. Nothing is filled.
+  {
+    id: "notice",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 1.5,
+    auto: (s) => s.landmarks.length < 6,
+    name: bi("ถือตะเกียงไปดูหลุมหรือเงา", "Hold the lantern to a hole or a shadow"),
+    say: bi(
+      "ในใจตอนนี้ มีหลุมหรือเงาตรงไหนไหม เราไม่ได้มาถมหรือไล่มัน แค่จะถือตะเกียงไปดูด้วยกันว่ามันคืออะไร",
+      "Is there a hole or a shadow in you right now? We're not here to fill it or chase it away. Only to hold a lantern to it together and see what it is.",
+    ),
+    replies: [
+      chip("hole", "มีหลุม", "A hole", { effect: { landmark: "hole", then: "name-place" } }),
+      chip("shadow", "มีเงา", "A shadow", { effect: { landmark: "shadow", then: "name-place" } }),
+      chip("again", "อันเดิมที่เคยส่อง", "One we lit before", {
+        effect: { revisit: true },
+        when: (s) => s.landmarks.length > 0,
+      }),
+      chip("none", "ไม่ใช่ตอนนี้", "Not now", { effect: {} }),
+    ],
+    never: bi(
+      "ไม่เดาว่าใครมีหลุมหรือเงาตรงไหน Luna รู้เฉพาะสิ่งที่เขาเลือกบอก",
+      "Never guess where someone's holes or shadows are. Luna knows only what they choose to name.",
+    ),
+    basis: "Lunar Spark law: a mirror, not a mind scanner; acceptance (ACT)",
+  },
+  {
+    id: "name-place",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("ให้ชื่อสั้นๆ", "A short name"),
+    say: bi(
+      "ให้ชื่อมันสั้นๆ แค่พอให้รู้ว่าเรากำลังส่องอะไร ไม่ต้องเล่ารายละเอียด",
+      "Give it a short name, just enough to know what we're lighting. No details needed.",
+    ),
+    replies: [
+      chip("write", "ตั้งชื่อ", "Name it", { input: true }),
+      chip("not-now", "ไม่ส่องแล้ว", "Let's not look now", { effect: { next: "meaning" } }),
+    ],
+    words: {
+      slot: "line",
+      creates: "landmark",
+      prompt: bi("ชื่อของหลุมหรือเงานี้", "Its name"),
+      placeholder: bi(
+        "เช่น ห้องที่ปิดไฟ ความเงียบหลังเลิกงาน",
+        "e.g. the dark room, the quiet after work",
+      ),
+      effect: {},
+    },
+    never: bi(
+      "ไม่ขอเรื่องเล่าเบื้องหลัง ชื่อสั้นๆ พอ",
+      "Never ask for the story behind it. A short name is enough.",
+    ),
+    basis: "Trauma-informed care: choice and no detail required (SAMHSA 2014)",
+  },
+  {
+    id: "walk-or-fall",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("เดินลงไป หรือตกลงไป", "Walk in, or fall in"),
+    say: bi(
+      "หลุม{place}นี้ คุณเดินลงไปเองและขึ้นมาได้เมื่ออยากขึ้น หรือมักตกลงไปแล้วขึ้นยาก",
+      "This hole, {place}: do you walk into it and climb out when you want, or do you tend to fall in and struggle to get out?",
+    ),
+    replies: [
+      chip("walk", "เดินลงไปเอง และขึ้นมาได้", "I walk in, and I can climb out", {
+        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+      }),
+      chip("fall", "ตกลงไป ขึ้นยาก", "I fall in, it's hard to get out", {
+        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+      }),
+      chip("both", "บางทีก็ทั้งสองแบบ", "Sometimes both", {
+        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+      }),
+    ],
+    never: bi("ไม่ตัดสินว่าการหลบเป็นความอ่อนแอ", "Never call retreat a weakness."),
+    basis: "Functional analysis (CBT); safety behaviours (Salkovskis 1991); workability (ACT)",
+  },
+  {
+    id: "gives-takes",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("มันกันอะไร มันเอาอะไรไป", "What it guards, what it takes"),
+    say: bi(
+      "ตอนนี้หลุมนี้กันอะไรให้คุณ และมันเอาอะไรไปจากคุณบ้าง",
+      "Right now, what does this hole guard you from, and what does it take from you?",
+    ),
+    replies: [
+      chip("guards", "กันได้เยอะ เอาไปน้อย", "It guards a lot and takes little", {
+        effect: { sign: true, clarity: 0.05, then: "hole-verdict" },
+      }),
+      chip("takes", "กันได้นิดเดียว แต่เอาไปเยอะ", "It guards a little and takes a lot", {
+        effect: { sign: true, clarity: 0.05, then: "hole-verdict" },
+      }),
+      chip("unclear", "ยังบอกไม่ได้", "I can't tell yet", {
+        effect: { sign: true, then: "hole-verdict" },
+      }),
+    ],
+    never: bi("ไม่นับข้อดีข้อเสียแทนเขา", "Never tally the pros and cons for them."),
+    basis: "Compassion-focused formulation: safety strategies and unintended costs (Gilbert 2009)",
+  },
+  {
+    id: "hole-verdict",
+    axis: 5,
+    layer: "spirit",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("หลุมนี้คืออะไรสำหรับคุณ", "What this hole is for you"),
+    say: bi(
+      "ในแสงตะเกียงตอนนี้ หลุมนี้เป็นแบบไหนสำหรับคุณ ไม่มีคำตอบผิด และเปลี่ยนใจได้เสมอ",
+      "In the lantern's light, what is this hole for you right now? There's no wrong answer, and you can always change your mind.",
+    ),
+    replies: [
+      chip("shelter", "ที่หลบภัย", "A shelter", {
+        effect: { verdict: "shelter", openness: 0.1 },
+        ack: bi(
+          "งั้นมันคือที่หลบภัยของคุณ มีบันไดให้ขึ้นมาได้เสมอ Luna จะไม่ถมมัน",
+          "Then it's your shelter, with a ladder to climb out whenever you want. Luna won't fill it.",
+        ),
+      }),
+      chip("close", "หลุมที่ควรค่อยๆ ปิด", "A hole to close, slowly", {
+        effect: { verdict: "close", openness: 0.1, then: "close-help" },
+        ack: bi(
+          "รู้แล้วก็พอสำหรับวันนี้ ห้องทำรั้วกับตะเกียงไว้ที่ขอบ แต่ไม่ปิดแทนคุณ",
+          "Knowing is enough for today. The room puts a rail and a lantern at its edge, and won't close it for you.",
+        ),
+      }),
+      chip("not-yet", "ยังไม่รู้ ส่องไว้ก่อน", "Not yet. Leave it lit", {
+        effect: { verdict: "unknown", openness: 0.05 },
+        ack: bi(
+          "ตะเกียงจะส่องไว้ตรงนั้น ไม่ต้องรีบรู้",
+          "The lantern stays lit there. No need to know yet.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่ถม ไม่ปิด ไม่ลบหลุมแทนเขา คำตอบเป็นของเขาเสมอ",
+      "Never fill, close or erase the hole for them. The answer is always theirs.",
+    ),
+    basis: "Acceptance (ACT); autonomy and choice (trauma-informed care)",
+  },
+  {
+    id: "close-help",
+    axis: 6,
+    layer: "guard",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("ไม่ต้องปิดคนเดียว", "Not alone"),
+    say: bi(
+      "หลุมที่ควรปิด ไม่ต้องปิดคนเดียว และไม่ต้องปิดวันนี้ อยากได้อะไรสักอย่างไหม",
+      "A hole worth closing doesn't have to be closed alone, or today. Would anything help?",
+    ),
+    replies: [
+      chip("step", "ก้าวเล็กๆ กับ Compass", "A small step with Compass", { action: "compass" }),
+      chip("person", "อยากมีคนช่วย", "I'd like a person to help", { action: "door" }),
+      chip("enough", "แค่รู้ไว้ก่อนก็พอ", "Just knowing is enough for now", {
+        effect: { next: "meaning" },
+      }),
+    ],
+    never: bi(
+      "ไม่เร่ง และไม่ทำให้รู้สึกผิดที่หลุมยังเปิดอยู่",
+      "Never rush, and never shame a hole for still being open.",
+    ),
+    basis: "Stepped care (NICE CG123); Lunar Spark Compass law",
+  },
+  {
+    id: "cool-or-block",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("ให้ร่ม หรือบังแสง", "Shade, or blocking the light"),
+    say: bi(
+      "เงา{place}นี้ ทำให้คุณเย็นลงและได้พัก หรือบังแสงที่คุณต้องการอยู่",
+      "This shadow, {place}: does it cool you and let you rest, or does it block light you need?",
+    ),
+    replies: [
+      chip("cools", "ให้ร่ม ได้พัก", "It shades me, I can rest", {
+        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+      }),
+      chip("blocks", "บังแสงที่ฉันต้องการ", "It blocks light I need", {
+        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+      }),
+      chip("both", "บางทีก็ทั้งสองแบบ", "Sometimes both", {
+        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+      }),
+    ],
+    never: bi("ไม่ไล่เงา และไม่บอกว่าเงาคือสิ่งไม่ดี", "Never chase a shadow away or call it bad."),
+    basis: "Acceptance (ACT); every protection had a reason (trauma-informed care)",
+  },
+  {
+    id: "cast-by",
+    axis: 3,
+    layer: "soul",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("เงาทอดมาจากอะไร", "What casts it"),
+    say: bi(
+      "เงานี้ทอดมาจากอะไร ส่วนหนึ่งของคุณ เรื่องเก่า หรือเสียงของคนอื่น",
+      "What casts this shadow: a part of you, something old, or someone else's voice?",
+    ),
+    replies: [
+      chip("part", "ส่วนหนึ่งของฉัน", "A part of me", {
+        effect: { sign: true, then: "shadow-verdict" },
+      }),
+      chip("old", "เรื่องเก่า", "Something old", {
+        effect: { sign: true, then: "shadow-verdict" },
+      }),
+      chip("voice", "เสียงของคนอื่น", "Someone else's voice", {
+        effect: { sign: true, then: "shadow-verdict" },
+      }),
+      chip("unknown", "ยังไม่รู้", "I don't know", {
+        effect: { sign: true, then: "shadow-verdict" },
+      }),
+    ],
+    never: bi(
+      "ไม่ขุดหาต้นเหตุ และไม่ขอให้เล่ารายละเอียด",
+      "Never dig for causes or ask for the story behind it.",
+    ),
+    basis: "Externalising conversations (White & Epston 1990); trauma-informed: no detail required",
+  },
+  {
+    id: "shadow-verdict",
+    axis: 5,
+    layer: "spirit",
+    stage: "meaning",
+    focus: "lantern",
+    priority: 9,
+    auto: () => false,
+    name: bi("เงานี้คืออะไรสำหรับคุณ", "What this shadow is for you"),
+    say: bi(
+      "ในแสงตะเกียงตอนนี้ เงานี้เป็นแบบไหนสำหรับคุณ ไม่มีคำตอบผิด และเปลี่ยนใจได้เสมอ",
+      "In the lantern's light, what is this shadow for you right now? There's no wrong answer, and you can always change your mind.",
+    ),
+    replies: [
+      chip("shade", "ร่มเงาให้พัก", "Shade to rest in", {
+        effect: { verdict: "shade", openness: 0.1 },
+        ack: bi(
+          "งั้นมันคือร่มเงาของคุณ เข้าไปพักได้ Luna จะไม่ไล่มัน",
+          "Then it's your shade. Rest in it; Luna won't chase it away.",
+        ),
+      }),
+      chip("step-out", "เงาที่อยากก้าวออกมา", "A shadow to step out of", {
+        effect: { verdict: "step-out", openness: 0.1 },
+        ack: bi(
+          "เงายังอยู่ตรงนั้น แต่มีทางเดินที่มีแสงให้ก้าวออกมาเมื่อพร้อม",
+          "The shadow stays where it is, and a lit path is there for when you're ready to step out.",
+        ),
+      }),
+      chip("not-yet", "ยังไม่รู้ ส่องไว้ก่อน", "Not yet. Leave it lit", {
+        effect: { verdict: "unknown", openness: 0.05 },
+        ack: bi(
+          "ตะเกียงจะส่องไว้ตรงนั้น ไม่ต้องรีบรู้",
+          "The lantern stays lit there. No need to know yet.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่สลายเงาแทนเขา และไม่บังคับให้ออกไปยืนกลางแดด",
+      "Never dissolve the shadow for them, or push them out into the glare.",
+    ),
+    basis: "Acceptance and values (ACT); autonomy (trauma-informed care)",
+  },
 ];
 
 const BY_ID = new Map(MOVES.map((m) => [m.id, m]));
@@ -932,3 +1220,16 @@ const BY_ID = new Map(MOVES.map((m) => [m.id, m]));
 export function getMove(id: string | null | undefined): Move | null {
   return id ? (BY_ID.get(id) ?? null) : null;
 }
+
+/** The Lantern's moves: holes and shadows, lit and named by the person. */
+export const LANTERN = new Set([
+  "notice",
+  "name-place",
+  "walk-or-fall",
+  "gives-takes",
+  "hole-verdict",
+  "close-help",
+  "cool-or-block",
+  "cast-by",
+  "shadow-verdict",
+]);

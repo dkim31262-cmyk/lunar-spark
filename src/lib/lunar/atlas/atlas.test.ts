@@ -114,6 +114,8 @@ describe("sequence law", () => {
     s = step(s, { kind: "reply", reply: "people" });
     assert.equal(s.move, "tide", "a check-in on the tide every few moves");
     s = step(s, { kind: "reply", reply: "shore" });
+    assert.equal(s.move, "notice", "the lantern is offered after values");
+    s = step(s, { kind: "reply", reply: "none" });
     assert.equal(s.move, "name-it");
     s = run(
       [
@@ -256,6 +258,7 @@ describe("no punishment", () => {
     let s = arrive("unknown", ["mind", "sleep", "not_yet"]);
     for (let i = 0; i < 600; i += 1) {
       const before = { heard: s.heard, clarity: s.clarity, openness: s.openness };
+      const places = s.landmarks.map((l) => `${l.id}:${l.name}`);
       const m = getMove(s.move);
       const roll = rnd();
       let sig: Signal;
@@ -264,17 +267,24 @@ describe("no punishment", () => {
       else if (roll < 0.06) sig = { kind: "skip" };
       else if (roll < 0.1) sig = { kind: "rest" };
       else if (roll < 0.12) sig = { kind: "door" };
+      else if (roll < 0.18) sig = { kind: "lantern" };
       else if (s.stage === "door") sig = { kind: "return" };
       else if (s.compass) sig = { kind: "trace", outcome: "tried", title: "One useful move" };
-      else if (m)
-        sig = { kind: "reply", reply: m.replies[Math.floor(rnd() * m.replies.length)].id };
-      else sig = { kind: "arrive", sitting: ["body"], tide: "shore" };
+      else if (m) {
+        const open = m.replies.filter((r) => !r.when || r.when(s));
+        sig = { kind: "reply", reply: open[Math.floor(rnd() * open.length)].id };
+      } else sig = { kind: "arrive", sitting: ["body"], tide: "shore" };
       s = step(s, sig);
       assert.ok(
         s.heard >= before.heard && s.clarity >= before.clarity && s.openness >= before.openness,
       );
       assert.ok(s.stage === "arrive" || getMove(s.move), `step ${i} left no move`);
+      // Holes and shadows are never removed or renamed by Luna.
+      const after = s.landmarks.map((l) => `${l.id}:${l.name}`);
+      assert.deepEqual(after.slice(0, places.length), places);
+      assert.ok(s.landmarks.length <= 6);
     }
+    assert.ok(s.landmarks.length > 0, "the walk named at least one hole or shadow");
   });
 
   it("is deterministic", () => {
@@ -302,6 +312,155 @@ describe("no punishment", () => {
     assert.equal(n.stage, "arrive");
     assert.equal(n.tide, "unknown");
     assert.ok(translate(n).plant >= 1);
+  });
+});
+
+describe("the lantern: holes and shadows", () => {
+  const atShore = () => run([{ kind: "reply", reply: "yes" }], arrive("shore"));
+  const nameHole = (s: AtlasState, name: string) =>
+    run(
+      [
+        { kind: "lantern" },
+        { kind: "reply", reply: "hole" },
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: name },
+      ],
+      s,
+    );
+
+  it("lights a hole the person names and lets only them say what it is", () => {
+    let s = nameHole(atShore(), "ห้องที่ปิดไฟ");
+    assert.equal(s.landmarks.length, 1);
+    assert.equal(s.landmarks[0].verdict, "unlit");
+    assert.equal(s.move, "walk-or-fall");
+    assert.match(sayFor(getMove(s.move)!, s, "th"), /“ห้องที่ปิดไฟ”/);
+    s = run(
+      [
+        { kind: "reply", reply: "walk" },
+        { kind: "reply", reply: "guards" },
+      ],
+      s,
+    );
+    assert.equal(s.move, "hole-verdict");
+    assert.equal(s.landmarks[0].verdict, "unlit", "no verdict until the person gives one");
+    assert.deepEqual(s.landmarks[0].signs, { "walk-or-fall": "walk", "gives-takes": "guards" });
+    s = step(s, { kind: "reply", reply: "shelter" });
+    assert.equal(s.landmarks[0].verdict, "shelter");
+    assert.equal(s.landmarks.length, 1, "a shelter is kept, never filled");
+    const view = translate(s).landmarks[0];
+    assert.equal(view.verdict, "shelter");
+    assert.match(view.bi.en, /Hole · “ห้องที่ปิดไฟ” · a shelter · walked into, and climbed out of/);
+  });
+
+  it("a hole to close gets help offered, not forced, and stays open on the map", () => {
+    let s = nameHole(atShore(), "ไถจอทั้งคืน");
+    s = run(
+      [
+        { kind: "reply", reply: "fall" },
+        { kind: "reply", reply: "takes" },
+        { kind: "reply", reply: "close" },
+      ],
+      s,
+    );
+    assert.equal(s.move, "close-help");
+    assert.equal(s.landmarks[0].verdict, "close");
+    const after = step(s, { kind: "reply", reply: "enough" });
+    assert.equal(after.landmarks.length, 1);
+    assert.equal(step(s, { kind: "reply", reply: "person" }).move, "door");
+    assert.equal(step(s, { kind: "reply", reply: "step" }).compass, true);
+  });
+
+  it("a shadow can be shade or a shadow to step out of; neither is dissolved", () => {
+    const base = run([{ kind: "lantern" }, { kind: "reply", reply: "shadow" }], atShore());
+    let s = run(
+      [
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: "ความขี้อายที่กันแรง" },
+      ],
+      base,
+    );
+    assert.equal(s.move, "cool-or-block");
+    s = run(
+      [
+        { kind: "reply", reply: "cools" },
+        { kind: "reply", reply: "part" },
+      ],
+      s,
+    );
+    assert.equal(s.move, "shadow-verdict");
+    const shade = step(s, { kind: "reply", reply: "shade" });
+    const out = step(s, { kind: "reply", reply: "step-out" });
+    const notYet = step(s, { kind: "reply", reply: "not-yet" });
+    assert.equal(shade.landmarks[0].verdict, "shade");
+    assert.equal(out.landmarks[0].verdict, "step-out");
+    assert.equal(notYet.landmarks[0].verdict, "unknown");
+    for (const x of [shade, out, notYet]) assert.equal(x.landmarks.length, 1);
+  });
+
+  it("the lantern waits at high or low tide, and after a danger door", () => {
+    const high = step(arrive("high"), { kind: "lantern" });
+    assert.equal(high.stage, "regulate");
+    assert.equal(high.ack?.en, "Let's steady first. The lantern will wait right here.");
+    let s = run(
+      [
+        { kind: "reply", reply: "not-yet" },
+        { kind: "reply", reply: "headline" },
+      ],
+      arrive("shore"),
+    );
+    s = run([{ kind: "words", text: "I want to die" }, { kind: "return" }], s);
+    const later = step(s, { kind: "lantern" });
+    assert.notEqual(later.move, "notice");
+    assert.match(later.ack?.en ?? "", /only keeps you company/);
+  });
+
+  it("danger words as a name open the door and are never kept as a hole", () => {
+    const s = run(
+      [
+        { kind: "lantern" },
+        { kind: "reply", reply: "hole" },
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: "อยากตาย" },
+      ],
+      atShore(),
+    );
+    assert.equal(s.move, "door-now");
+    assert.equal(s.landmarks.length, 0);
+  });
+
+  it("holes and shadows cross visits, can be lit again, and the verdict can change", () => {
+    let s = nameHole(atShore(), "เตียงตอนบ่าย");
+    s = run(
+      [
+        { kind: "reply", reply: "walk" },
+        { kind: "reply", reply: "unclear" },
+        { kind: "reply", reply: "not-yet" },
+      ],
+      s,
+    );
+    const next = step(s, { kind: "new-visit" });
+    assert.equal(next.landmarks.length, 1);
+    let v = run([{ kind: "arrive", sitting: ["sleep"], tide: "shore" }, { kind: "lantern" }], next);
+    assert.equal(v.move, "notice");
+    assert.ok(getMove("notice")!.replies.find((r) => r.id === "again")!.when!(v));
+    v = run(
+      [
+        { kind: "reply", reply: "again" },
+        { kind: "reply", reply: "walk" },
+        { kind: "reply", reply: "guards" },
+        { kind: "reply", reply: "shelter" },
+      ],
+      v,
+    );
+    assert.equal(v.landmarks[0].verdict, "shelter");
+    assert.equal(normalizeAtlas(JSON.parse(JSON.stringify(v))).landmarks[0].verdict, "shelter");
+  });
+
+  it("the live Partner is told to light, not fill", () => {
+    const s = nameHole(atShore(), "x");
+    const hint = partnerHint(JSON.parse(JSON.stringify(s)));
+    assert.equal(hint?.lantern, true);
+    assert.match(partnerLine(hint), /without filling, fixing or dissolving it/);
   });
 });
 

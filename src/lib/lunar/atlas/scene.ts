@@ -3,15 +3,25 @@
 //   heart → the sea in the window and the lamp      mind → the fog and the desk trays
 //   soul  → stars, gold seams and the plant         spirit → the moon's phase
 //   guard → the human door                          the figure's posture is the fold of all four
+//   the lantern → holes and shadows the person named, lit and never filled
 import { getMove } from "./moves.ts";
-import type { AtlasState, Bi, Focus, Layer, Mark } from "./types.ts";
+import type { AtlasState, Bi, Focus, Landmark, Layer, Mark, Verdict } from "./types.ts";
 
-export type Spot = "bench" | "chair" | "desk" | "wall" | "nook" | "door" | "center";
+export type Spot = "bench" | "chair" | "desk" | "wall" | "nook" | "door" | "center" | "lantern";
 export type Pose = "stand" | "sit" | "curl" | "rest";
 
 /** u, v are 0..1 inside the wall region the room assigns to stars or seams. */
 export type Star = { id: string; u: number; v: number; r: number; gold: boolean; mark: Mark };
 export type Seam = { id: string; points: [number, number][]; mark: Mark };
+/** index counts within its kind, so the room can give each hole and each shadow its own place. */
+export type LandmarkView = {
+  id: string;
+  kind: Landmark["kind"];
+  verdict: Verdict;
+  index: number;
+  lit: boolean;
+  bi: Bi;
+};
 
 export type Scene = {
   sea: number;
@@ -24,6 +34,7 @@ export type Scene = {
   guesses: number;
   stars: Star[];
   seams: Seam[];
+  landmarks: LandmarkView[];
   hairline: boolean;
   plant: number;
   moon: number;
@@ -64,13 +75,65 @@ const SPOT: Record<Focus, Spot> = {
   seam: "nook",
   door: "door",
   plant: "bench",
+  lantern: "lantern",
 };
+
+const VERDICT_WORD: Record<Verdict, Bi> = {
+  unlit: { th: "ยังไม่ได้ส่อง", en: "not lit yet" },
+  unknown: { th: "ส่องไว้ ยังไม่ตัดสิน", en: "lit, not decided" },
+  shelter: { th: "ที่หลบภัย", en: "a shelter" },
+  close: { th: "หลุมที่ค่อยๆ ปิด", en: "a hole to close slowly" },
+  shade: { th: "ร่มเงา", en: "shade" },
+  "step-out": { th: "เงาที่ก้าวออกมาได้", en: "a shadow to step out of" },
+};
+
+const SIGN_WORD: Record<string, Record<string, Bi>> = {
+  "walk-or-fall": {
+    walk: { th: "เดินลงไปเองและขึ้นมาได้", en: "walked into, and climbed out of" },
+    fall: { th: "ตกลงไปและขึ้นยาก", en: "fallen into, hard to climb out of" },
+    both: { th: "บางทีเดิน บางทีตก", en: "sometimes walked, sometimes fallen" },
+  },
+  "gives-takes": {
+    guards: { th: "กันได้เยอะ เอาไปน้อย", en: "guards a lot, takes little" },
+    takes: { th: "กันได้นิดเดียว เอาไปเยอะ", en: "guards little, takes a lot" },
+    unclear: { th: "ยังบอกไม่ได้ว่ากันหรือเอาไป", en: "not yet clear what it guards or takes" },
+  },
+  "cool-or-block": {
+    cools: { th: "ให้ร่มและได้พัก", en: "shades, lets you rest" },
+    blocks: { th: "บังแสงที่ต้องการ", en: "blocks light you need" },
+    both: { th: "บางทีให้ร่ม บางทีบังแสง", en: "sometimes shade, sometimes blocking" },
+  },
+  "cast-by": {
+    part: { th: "ทอดจากส่วนหนึ่งของเรา", en: "cast by a part of you" },
+    old: { th: "ทอดจากเรื่องเก่า", en: "cast by something old" },
+    voice: { th: "ทอดจากเสียงของคนอื่น", en: "cast by someone else's voice" },
+    unknown: { th: "ยังไม่รู้ว่าทอดจากอะไร", en: "not yet known what casts it" },
+  },
+};
+
+/** The landmark in words, for the room's caption: its name, what the person said it is, and their answers. */
+export function describeLandmark(lm: Landmark): Bi {
+  const kind = lm.kind === "hole" ? { th: "หลุม", en: "Hole" } : { th: "เงา", en: "Shadow" };
+  const signs = Object.entries(lm.signs)
+    .map(([q, a]) => SIGN_WORD[q]?.[a])
+    .filter((x): x is Bi => !!x);
+  const v = VERDICT_WORD[lm.verdict];
+  return {
+    th: [kind.th, `“${lm.name}”`, v.th, ...signs.map((x) => x.th)].join(" · "),
+    en: [kind.en, `“${lm.name}”`, v.en, ...signs.map((x) => x.en)].join(" · "),
+  };
+}
 
 export function translate(s: AtlasState): Scene {
   const move = getMove(s.move);
   const focus: Focus | null = s.stage === "arrive" ? null : (move?.focus ?? null);
   const spot: Spot = s.stage === "arrive" || !focus ? "center" : SPOT[focus];
-  const standing = spot === "door" || spot === "wall" || spot === "nook" || spot === "center";
+  const standing =
+    spot === "door" ||
+    spot === "wall" ||
+    spot === "nook" ||
+    spot === "center" ||
+    spot === "lantern";
   let pose: Pose = standing ? "stand" : "sit";
   if (s.stage === "rest") pose = "rest";
   else if (s.tide === "high" && !standing) pose = "stand";
@@ -103,6 +166,16 @@ export function translate(s: AtlasState): Scene {
       return { id: mark.id, points, mark };
     });
 
+  const seen = { hole: 0, shadow: 0 };
+  const landmarks: LandmarkView[] = s.landmarks.map((lm) => ({
+    id: lm.id,
+    kind: lm.kind,
+    verdict: lm.verdict,
+    index: seen[lm.kind]++,
+    lit: s.lit === lm.id && focus === "lantern",
+    bi: describeLandmark(lm),
+  }));
+
   const count = s.marks.length;
   let plant = count >= 10 ? 4 : count >= 6 ? 3 : count >= 3 ? 2 : count >= 1 ? 1 : 0;
   if (s.visit > 1) plant = Math.max(plant, 1);
@@ -127,6 +200,7 @@ export function translate(s: AtlasState): Scene {
     guesses: Math.min(6, s.marks.filter((m) => m.kind === "guess").length),
     stars,
     seams,
+    landmarks,
     hairline: s.tide === "high",
     plant,
     moon: Math.round((0.12 + 0.88 * s.openness) * 100) / 100,
@@ -162,9 +236,17 @@ export function mirror(s: AtlasState): Record<Layer, Bi> {
         ? { th: "หมอกบาง", en: "Thin fog" }
         : { th: "มองเห็นทาง", en: "Clear enough to see" };
   const n = s.marks.length;
-  const soul: Bi = n
+  const base: Bi = n
     ? { th: `${n} รอยบนแผนที่`, en: `${n} ${n === 1 ? "mark" : "marks"} on the map` }
     : { th: "ยังไม่มีรอยบนแผนที่", en: "No marks on the map yet" };
+  const named = [...new Set(s.landmarks.map((l) => l.verdict))]
+    .filter((v) => v !== "unlit")
+    .map((v) => VERDICT_WORD[v]);
+  const parts: Bi[] = [...(n || !named.length ? [base] : []), ...named];
+  const soul: Bi = {
+    th: parts.map((x) => x.th).join(" · "),
+    en: parts.map((x) => x.en).join(" · "),
+  };
   const moon = 0.12 + 0.88 * s.openness;
   const spirit: Bi =
     moon < 0.3

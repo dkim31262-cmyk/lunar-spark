@@ -90,7 +90,74 @@ const LAYER_ROWS: { layer: keyof typeof UI.layers; axes: string; holds: Bi; show
   },
 ];
 
+const LANTERN_SIDES: { kind: Bi; questions: Bi[]; answers: { name: Bi; room: Bi }[] }[] = [
+  {
+    kind: bi("หลุม", "A hole"),
+    questions: [
+      bi(
+        "คุณเดินลงไปเองและขึ้นมาได้ หรือตกลงไปแล้วขึ้นยาก",
+        "Do you walk in and climb out, or fall in and struggle?",
+      ),
+      bi(
+        "ตอนนี้มันกันอะไรให้คุณ และเอาอะไรไปบ้าง",
+        "What does it guard you from now, and what does it take?",
+      ),
+    ],
+    answers: [
+      {
+        name: bi("ที่หลบภัย", "A shelter"),
+        room: bi(
+          "แสงอุ่นข้างใน และบันไดให้ขึ้นมาได้เสมอ",
+          "a warm glow inside, and a ladder out, always",
+        ),
+      },
+      {
+        name: bi("หลุมที่ควรค่อยๆ ปิด", "A hole to close, slowly"),
+        room: bi(
+          "รั้วกับตะเกียงที่ขอบ ฝาวางไว้ข้างๆ ไม่ได้ปิดแทน และเสนอคนหรือก้าวเล็กๆ",
+          "a rail and a lantern at the edge, a lid set beside it, never on it, and an offer of a person or a small step",
+        ),
+      },
+      {
+        name: bi("ยังไม่รู้", "Not yet"),
+        room: bi("ตะเกียงส่องไว้ ไม่ต้องรีบ", "the lantern stays lit, no hurry"),
+      },
+    ],
+  },
+  {
+    kind: bi("เงา", "A shadow"),
+    questions: [
+      bi("มันให้ร่มให้พัก หรือบังแสงที่คุณต้องการ", "Does it shade you, or block light you need?"),
+      bi(
+        "มันทอดมาจากอะไร ส่วนหนึ่งของคุณ เรื่องเก่า หรือเสียงของคนอื่น",
+        "What casts it: a part of you, something old, or someone else's voice?",
+      ),
+    ],
+    answers: [
+      {
+        name: bi("ร่มเงา", "Shade"),
+        room: bi("เงาเย็นมีแสงลอดใบ และที่นั่งให้พัก", "cool, dappled light and a seat to rest in"),
+      },
+      {
+        name: bi("เงาที่อยากก้าวออกมา", "A shadow to step out of"),
+        room: bi(
+          "เงายังอยู่ และมีหินทางเดินที่มีแสงให้ก้าวออกมาเมื่อพร้อม",
+          "the shadow stays, and lit stepping stones wait for when you're ready",
+        ),
+      },
+      {
+        name: bi("ยังไม่รู้", "Not yet"),
+        room: bi("ตะเกียงส่องไว้ ไม่ต้องรีบ", "the lantern stays lit, no hurry"),
+      },
+    ],
+  },
+];
+
 const REFUSALS: Bi[] = [
+  bi(
+    "ไม่ถมหลุม ไม่สลายเงา และไม่เดาว่าใครมีหลุมหรือเงาตรงไหน",
+    "Never fills a hole or dissolves a shadow, and never guesses where someone has one.",
+  ),
   bi(
     "กระจก ไม่ใช่คะแนน ห้องแสดงเป็นคำและภาพ ไม่มีตัวเลขให้ตัดสิน",
     "A mirror, not a score. The room shows words and pictures, never a number to judge.",
@@ -260,6 +327,61 @@ export function AtlasMap({ view }: { view: View }) {
             </details>
           );
         })}
+
+        <section className="atl-lantern" aria-labelledby="atl-lantern-title">
+          <h3 className="atl-h3" id="atl-lantern-title">
+            <Tx
+              t={bi("หลุมและเงา: ตะเกียงของ Luna", "Holes and shadows: Luna's lantern")}
+              view={view}
+            />
+          </h3>
+          <p className="atl-lede">
+            <Tx
+              t={bi(
+                "Luna ไม่รีบถมหลุม และไม่รีบสลายเงา บางทีหลุมคือที่หลบภัย บางทีเงาคือร่มให้พัก Luna แค่ถือตะเกียงไปส่องข้างๆ คุณ ถามว่ามันทำอะไรให้คุณ แล้วให้คุณเป็นคนบอกว่ามันคืออะไร",
+                "Luna doesn't rush to fill a hole or dissolve a shadow. Sometimes a hole is a shelter; sometimes a shadow is shade to rest in. Luna only holds the lantern beside you, asks what it does for you, and lets you say what it is.",
+              )}
+              view={view}
+            />
+          </p>
+          <div className="atl-lantern-grid">
+            {LANTERN_SIDES.map((side) => (
+              <div key={side.kind.en}>
+                <b className="atl-lantern-kind">
+                  <Tx t={side.kind} view={view} inline />
+                </b>
+                <ol className="atl-lantern-q">
+                  {side.questions.map((q) => (
+                    <li key={q.en}>
+                      <Tx t={q} view={view} />
+                    </li>
+                  ))}
+                </ol>
+                <ul className="atl-lantern-a">
+                  {side.answers.map((a) => (
+                    <li key={a.name.en}>
+                      <b>
+                        <Tx t={a.name} view={view} inline />
+                      </b>
+                      <span>
+                        <Tx t={a.room} view={view} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="atl-muted atl-small">
+            <Tx
+              t={bi(
+                "Luna รู้เฉพาะหลุมและเงาที่คุณเลือกบอก ไม่ขุดหาต้นเหตุ และถ้าชื่อที่ตั้งมีความหมายอันตราย ประตูคนจะเปิดทันที ตะเกียงรอได้เสมอเมื่อน้ำยังไม่พอดีฝั่ง",
+                "Luna knows only the holes and shadows you choose to name. It never digs for causes; if a name carries danger, the human door opens at once; and the lantern always waits while the tide is high or low.",
+              )}
+              view={view}
+            />
+          </p>
+        </section>
 
         <div className="atl-two">
           <div>

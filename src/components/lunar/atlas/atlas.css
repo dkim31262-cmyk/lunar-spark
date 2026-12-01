@@ -1029,3 +1029,84 @@
 .atl-svg .atl-hit * {
   pointer-events: auto;
 }
+.atl-lantern-btn {
+  border: 1px solid rgba(88, 68, 38, 0.35);
+  background: rgba(246, 196, 120, 0.16);
+  color: #6a4d1f;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 14px;
+  font:
+    700 0.86rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  cursor: pointer;
+}
+.atl-lantern-btn:hover {
+  background: rgba(246, 196, 120, 0.3);
+}
+.atl-lantern {
+  margin-top: 8px;
+}
+.atl-lantern .atl-lede {
+  max-width: 72ch;
+  margin-bottom: 16px;
+}
+.atl-lantern-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 40px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.atl-lantern-kind {
+  display: block;
+  color: var(--gold2);
+  font:
+    400 1.6rem/1.1 "Instrument Serif",
+    "Noto Serif Thai",
+    serif;
+}
+.atl-lantern-q {
+  margin: 10px 0 12px;
+  padding-left: 18px;
+  color: #c9d3da;
+  font:
+    400 0.95rem/1.6 "Noto Serif Thai",
+    serif;
+}
+.atl-lantern-a {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.atl-lantern-a li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0 8px 12px;
+  border-left: 2px solid rgba(246, 196, 120, 0.55);
+}
+.atl-lantern-a b {
+  color: #f3d9a4;
+  font:
+    600 0.92rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-lantern-a span {
+  color: #aeb9c2;
+  font:
+    400 0.9rem/1.55 "Noto Serif Thai",
+    serif;
+}
+@media (max-width: 700px) {
+  .atl-lantern-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.atl-caption span {
+  flex: 1 1 0;
+  min-width: 0;
+}

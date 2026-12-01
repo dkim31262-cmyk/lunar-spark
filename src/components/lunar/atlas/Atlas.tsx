@@ -4,7 +4,7 @@ import { messages } from "@/lib/lunar/i18n";
 import { load, save } from "@/lib/lunar/storage";
 import { ATLAS_KEY, createAtlas, normalizeAtlas, sayFor, step } from "@/lib/lunar/atlas/core";
 import { doorLines, doorNote } from "@/lib/lunar/atlas/guard";
-import { getMove } from "@/lib/lunar/atlas/moves";
+import { getMove, LANTERN } from "@/lib/lunar/atlas/moves";
 import { mirror, translate } from "@/lib/lunar/atlas/scene";
 import {
   LAYERS,
@@ -126,6 +126,7 @@ export function Atlas({
   const roomLabel = `${plain(UI.roomAria, view)}: ${LAYERS.map((l) => plain(words[l], view)).join(", ")}`;
   const atDoor = state.stage === "door";
   const canSkip = !!move && !atDoor && move.id !== "ask" && move.id !== "rest";
+  const canLantern = !!move && !atDoor && move.id !== "ask" && !LANTERN.has(move.id);
 
   function lines() {
     const th = doorLines("th", state.guard.reason);
@@ -300,16 +301,18 @@ export function Atlas({
           </form>
         ) : (
           <div className="atl-replies">
-            {move.replies.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className="atl-reply"
-                onClick={() => send({ kind: "reply", reply: r.id })}
-              >
-                <Tx t={r.label} view={view} />
-              </button>
-            ))}
+            {move.replies
+              .filter((r) => !r.when || r.when(state))
+              .map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className="atl-reply"
+                  onClick={() => send({ kind: "reply", reply: r.id })}
+                >
+                  <Tx t={r.label} view={view} />
+                </button>
+              ))}
           </div>
         )}
       </>
@@ -353,7 +356,11 @@ export function Atlas({
             {picked ? (
               <p className="atl-caption" role="status">
                 <b>
-                  <Tx t={UI.star} view={view} inline />
+                  <Tx
+                    t={state.landmarks.some((l) => l.id === picked.id) ? UI.thisPlace : UI.star}
+                    view={view}
+                    inline
+                  />
                 </b>
                 <span>{picked.bi ? <Tx t={picked.bi} view={view} inline /> : picked.text}</span>
                 <button
@@ -422,6 +429,15 @@ export function Atlas({
                     onClick={() => send({ kind: "rest" })}
                   >
                     <Tx t={UI.rest} view={view} inline />
+                  </button>
+                ) : null}
+                {canLantern ? (
+                  <button
+                    type="button"
+                    className="atl-lantern-btn"
+                    onClick={() => send({ kind: "lantern" })}
+                  >
+                    <Tx t={UI.lantern} view={view} inline />
                   </button>
                 ) : null}
                 <button

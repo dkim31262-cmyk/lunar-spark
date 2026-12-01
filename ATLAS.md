@@ -33,7 +33,7 @@ The figure's posture is the fold of all four. Words in the mirror strip, never n
 
 Safety mechanics: a tide check before reason or meaning when the tide is unknown and every ~6 moves; three unsettled rounds of steadying → pause + lit door; "heavier" twice → pause.
 
-## Six axes → 28 moves · หกแกน → ยี่สิบแปดท่าที
+## Six axes → 37 moves · หกแกน → สามสิบเจ็ดท่าที
 
 Every move has: Thai and English words, replies, the object in the room it lives in (`focus`), one **never** rule, and a **basis**. Source of truth: `src/lib/lunar/atlas/moves.ts` (the `/atlas` page renders its map from it).
 
@@ -41,10 +41,22 @@ Every move has: Thai and English words, replies, the object in the room it lives
 | --- | --- | --- |
 | 1 Listening, reflection, safety | reflect, correct, validate, stay | reflect only what was said; no surface comfort |
 | 2 Thoughts, beliefs, flexibility | fact, guess, defuse, should, control, step | only at the shore; never dispute a thought |
-| 3 Trauma-informed care | pace, protect, now | honour protective parts; **never label attachment styles or defences**; never ask for trauma details |
+| 3 Trauma-informed care | pace, protect, now · Lantern: notice, name-place, walk-or-fall, gives-takes, cool-or-block, cast-by | honour protective parts; **never label attachment styles or defences**; never ask for trauma details |
 | 4 Emotion and body regulation | exhale, senses, floor, warmth, tide, rest | **no nervous-system claims** (polyvagal physiology is disputed); stop breath work if it makes things worse |
-| 5 Meaning, story, values | value, name-it, chapter, light | growth noticed, never demanded |
-| 6 Boundaries and escalation | ask, door-now, door, pause, lane | Luna is not a doctor or a hotline; the room is never a gate |
+| 5 Meaning, story, values | value, name-it, chapter, light · Lantern: hole-verdict, shadow-verdict | growth noticed, never demanded |
+| 6 Boundaries and escalation | ask, door-now, door, pause, lane · Lantern: close-help | Luna is not a doctor or a hotline; the room is never a gate |
+
+## Holes and shadows: the Lantern · หลุมและเงา: ตะเกียง
+
+Moon's principle (2026-12-01): Lunar Spark must be able to perceive the holes and shadows in a mind, **not to rush to fill a hole or dissolve a shadow**. Sometimes a hole is a shelter; sometimes a shadow gives shade. Luna only lights them so the person can see what each one is.
+หลักของมุน: รับรู้หลุมและเงาในใจ ไม่ใช่เพื่อรีบถมหรือรีบสลาย บางทีหลุมใช้หลบภัย บางทีเงาให้ร่มเงา แค่ส่องให้เขารู้ว่ามันคืออะไร
+
+- **Perceive by invitation, never by inference.** `notice` asks whether there is a hole or a shadow; the person names it in a few words (`name-place`). Danger words in a name go through the guard and are never kept.
+- **Illuminate the function.** Hole: `walk-or-fall` (walk in and climb out, or fall in), `gives-takes` (what it guards, what it takes). Shadow: `cool-or-block` (shade, or blocking light), `cast-by` (a part of you, something old, someone's voice). Answers are kept as the landmark's `signs`.
+- **The person names it.** `hole-verdict`: shelter, a hole to close slowly, or not yet. `shadow-verdict`: shade, a shadow to step out of, or not yet. Verdicts can change on any later visit (`again`).
+- **The room shows it, without filling it.** Shelter: a warm glow and a ladder out. To close: a rail and a lantern at the edge, the lid set beside it, never on it, plus `close-help` (a small Compass step, a person, or "just knowing is enough"). Shade: cool dappled light and a seat. Step out: lit stepping stones; the shadow stays.
+- **Gates.** The lantern waits at high or low tide and after a danger door. Up to six landmarks, kept across visits; Luna never removes or renames one (random-walk tested).
+- **The live Partner** is told, while the lantern is up, to help the person see what the hole or shadow does for them, without filling, fixing or dissolving it.
 
 ## Guard tiers · ระดับของผู้เฝ้าประตู
 
@@ -67,7 +79,8 @@ Door lines come from the house i18n (`messages[lang].human.lines`): **1669**, **
 - A mirror, not a score: the room and mirror strip show words and pictures only.
 - No punishment: within a visit heart, mind and spirit never go down (600-step random walk).
 - The tide is named, never inferred. No reasoning before it is named.
-- Danger words never become stars. After a danger door the visit stays in regulate and relate.
+- Danger words never become stars or holes. After a danger door the visit stays in regulate and relate, and the lantern waits.
+- Holes and shadows are never filled, dissolved, removed or renamed by Luna; only the person gives a verdict.
 - The direct question cannot be skipped past.
 - Claude's Compass is called, not rewritten (`chooseExperiment`, `makeTrace`, same storage keys as the Ledger).
 - Deterministic: the same signals give the same room.
