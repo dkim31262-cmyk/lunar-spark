@@ -257,5 +257,5 @@ export const HIV_PANELS: Record<
 export const LINES = [
   { title: "1669", body: "ฉุกเฉิน / ร่างกายไม่นิ่ง", href: "tel:1669" },
   { title: "1323", body: "สายด่วนสุขภาพจิต", href: "tel:1323" },
-  { title: "1413", body: "สะมาริตันส์แห่งประเทศไทย", href: "tel:1413" },
+  { title: "02-113-6789", body: "สะมาริตันส์แห่งประเทศไทย", href: "tel:021136789" },
 ];
