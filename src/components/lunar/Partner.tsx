@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/lunar/Locale";
 import { SIT_IDS, type SitId } from "@/lib/lunar/canon";
 import { normalizeCompass, type CompassState } from "@/lib/lunar/core";
+import { ATLAS_KEY, partnerHint } from "@/lib/lunar/atlas/core";
 import { sitWithPartner } from "@/lib/lunar/sit";
 import { load, PARTNER_KEY, STATE_KEY, save } from "@/lib/lunar/storage";
 
@@ -88,7 +89,7 @@ export function Partner() {
     try {
       const res = await Promise.race([
         sitWithPartner({
-          data: { message, sitting, compass, history, locale },
+          data: { message, sitting, compass, history, locale, atlas: partnerHint(load(ATLAS_KEY, null)) },
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 16000)),
       ]);

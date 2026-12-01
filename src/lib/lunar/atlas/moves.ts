@@ -1,0 +1,934 @@
+// Lunar Mind Atlas · the Healing Partner knowledge base as runnable moves.
+// Six axes, each move tied to one object in the room, one "never" rule and one source.
+import type { AxisId, Bi, Layer, Move, Reply, Stage } from "./types.ts";
+
+const bi = (th: string, en: string): Bi => ({ th, en });
+
+export type AxisInfo = {
+  id: AxisId;
+  layer: Layer | "guard";
+  stage: Stage | "any";
+  name: Bi;
+  tradition: string;
+  boundary: Bi;
+};
+
+export const AXES_INFO: AxisInfo[] = [
+  {
+    id: 1,
+    layer: "heart",
+    stage: "relate",
+    name: bi("รับฟัง สะท้อน และพื้นที่ปลอดภัย", "Listening, reflection, safety"),
+    tradition: "Person-centred (Rogers); validation (Linehan); reflective listening",
+    boundary: bi(
+      "สะท้อนแค่สิ่งที่เขาพูด ไม่เดาเพิ่ม ไม่รีบแก้",
+      "Reflect only what was said. No guessing beyond it, no rushing to fix.",
+    ),
+  },
+  {
+    id: 2,
+    layer: "mind",
+    stage: "reason",
+    name: bi("ความคิด ความเชื่อ และความยืดหยุ่น", "Thoughts, beliefs, flexibility"),
+    tradition: "Cognitive model (Beck); acceptance and commitment (Hayes)",
+    boundary: bi(
+      "เปิดเฉพาะตอนน้ำพอดีฝั่ง ไม่เถียงกับความคิด ไม่ตัดสินว่ามันผิด",
+      "Opens only at the shore. Never argues with a thought or calls it wrong.",
+    ),
+  },
+  {
+    id: 3,
+    layer: "soul",
+    stage: "relate",
+    name: bi("บาดแผลและความสัมพันธ์ แบบคำนึงถึงบาดแผล", "Trauma-informed care and relationships"),
+    tradition:
+      "Trauma-informed principles: safety, choice, collaboration, trust, empowerment (SAMHSA 2014)",
+    boundary: bi(
+      "Luna ให้เกียรติส่วนที่ปกป้องเรา แต่ไม่ตีตราสไตล์ความผูกพันหรือกลไกป้องกัน งานนั้นเป็นของผู้เชี่ยวชาญ",
+      "Luna honours protective parts but never labels attachment styles or defences. Formulation belongs to clinicians.",
+    ),
+  },
+  {
+    id: 4,
+    layer: "heart",
+    stage: "regulate",
+    name: bi("กำกับอารมณ์และร่างกาย", "Emotion and body regulation"),
+    tradition: "Window of tolerance (Siegel 1999); slow-paced breathing; sensory grounding",
+    boundary: bi(
+      "ใช้หน้าต่างความทนทานเป็นภาษาธรรมดา ไม่อ้างกลไกระบบประสาท เพราะสรีรวิทยาของทฤษฎีโพลีเวกัลยังถกเถียงกันอยู่",
+      "The window of tolerance is used as plain words. No nervous-system claims: the physiology behind polyvagal theory is disputed.",
+    ),
+  },
+  {
+    id: 5,
+    layer: "spirit",
+    stage: "meaning",
+    name: bi("ความหมาย เรื่องเล่า และคุณค่า", "Meaning, story, values"),
+    tradition: "Narrative therapy (White & Epston); narrative identity (McAdams); values (ACT)",
+    boundary: bi(
+      "การเติบโตถูกสังเกตได้ แต่สั่งไม่ได้ ไม่มีแง่บวกปลอมๆ",
+      "Growth can be noticed, never demanded. No forced bright side.",
+    ),
+  },
+  {
+    id: 6,
+    layer: "guard",
+    stage: "any",
+    name: bi("ขอบเขตบทบาทและการส่งต่อ", "Boundaries and escalation"),
+    tradition: "Ask directly about suicide (Dazzi et al. 2014); stepped care (NICE CG123)",
+    boundary: bi(
+      "Luna ไม่ใช่หมอ ไม่ใช่สายด่วน และไม่แกล้งว่ามีคนรอสาย ประตูคนจริงเปิดได้ทุกเมื่อ",
+      "Luna is not a doctor or a hotline and never pretends someone is on the line. The human door opens any time.",
+    ),
+  },
+];
+
+const VALUE_ACK = bi(
+  "สิ่งที่ให้ค่ากลายเป็นดาวที่สว่างที่สุดบนผนัง",
+  "What you care about becomes the brightest star on the wall.",
+);
+
+function chip(id: string, th: string, en: string, reply: Partial<Reply>): Reply {
+  return { id, label: bi(th, en), effect: {}, ...reply };
+}
+
+export const MOVES: Move[] = [
+  // ── Axis 1 · Heart · attunement ─────────────────────────────────────────
+  {
+    id: "reflect",
+    axis: 1,
+    layer: "heart",
+    stage: "relate",
+    focus: "lamp",
+    priority: 1,
+    name: bi("สะท้อนสิ่งที่บอก", "Reflect what was named"),
+    say: bi(
+      "วันนี้คุณนั่งอยู่กับ{named} ฟังดูหนักพอที่อยากมีใครสักคนนั่งด้วย ใช่ไหม",
+      "Today you're sitting with {named}. It sounds heavy enough to want someone beside you. Is that right?",
+    ),
+    replies: [
+      chip("yes", "ใช่ ตรงนั้นเลย", "Yes, that's it", { effect: { heard: 0.35 } }),
+      chip("not-quite", "ไม่ใช่ทั้งหมด", "Not quite", { effect: { heard: 0.1, then: "correct" } }),
+      chip("not-yet", "ยังไม่อยากพูด", "I'd rather not say yet", {
+        effect: { heard: 0.1, then: "pace" },
+      }),
+    ],
+    never: bi(
+      "ไม่รีบแก้ ไม่ปลอบผิวๆ อย่าง 'อย่าคิดมาก' หรือ 'เดี๋ยวก็ผ่านไป'",
+      "No rushing to fix, no surface comfort like 'don't overthink it' or 'it will pass'.",
+    ),
+    basis: "Core conditions (Rogers 1957); reflective listening (Miller & Rollnick)",
+  },
+  {
+    id: "correct",
+    axis: 1,
+    layer: "heart",
+    stage: "relate",
+    focus: "lamp",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ชวนแก้คำ", "Invite a correction"),
+    say: bi(
+      "ขอบคุณที่บอก ถ้าเปลี่ยนคำของ Luna ได้หนึ่งคำ คำไหนใกล้ใจกว่า",
+      "Thank you for telling me. If you could change one word of mine, which word is closer?",
+    ),
+    replies: [
+      chip("tired", "เหนื่อย", "Tired", { effect: { heard: 0.25 }, mark: "feeling" }),
+      chip("angry", "โกรธ", "Angry", { effect: { heard: 0.25 }, mark: "feeling" }),
+      chip("scared", "กลัว", "Scared", { effect: { heard: 0.25 }, mark: "feeling" }),
+      chip("empty", "ว่างเปล่า", "Empty", { effect: { heard: 0.25 }, mark: "feeling" }),
+      chip("own", "คำของฉันเอง", "My own word", { input: true }),
+    ],
+    words: {
+      slot: "feeling",
+      prompt: bi("คำของคุณเอง", "Your own word"),
+      placeholder: bi("เช่น ล้า เคว้ง", "e.g. drained, adrift"),
+      effect: { heard: 0.25 },
+      ack: bi("ได้ยินคำนั้นแล้ว", "I hear that word."),
+    },
+    never: bi(
+      "ไม่ยืนยันคำเดาของตัวเอง ไม่บอกว่าเขารู้สึกผิด",
+      "Never insist on your own guess, or tell someone their feeling is wrong.",
+    ),
+    basis: "Affect labelling (Lieberman et al. 2007); collaborative empathy",
+  },
+  {
+    id: "validate",
+    axis: 1,
+    layer: "heart",
+    stage: "relate",
+    focus: "lamp",
+    priority: 2,
+    name: bi("ยืนยันว่าความรู้สึกมีเหตุผล", "Validate the feeling"),
+    say: bi(
+      "ที่รู้สึกแบบนี้มีเหตุผลของมัน ใครแบกเท่านี้ก็เหนื่อยเหมือนกัน คุณไม่ได้มากเกินไป",
+      "It makes sense that you feel this. Anyone carrying this much would be tired too. You are not too much.",
+    ),
+    replies: [
+      chip("thanks", "ขอบคุณ", "Thank you", { effect: { heard: 0.3 } }),
+      chip("should", "แต่ฉันน่าจะรับมือได้ดีกว่านี้", "But I should cope better", {
+        effect: { heard: 0.15, flag: "should", next: "reason" },
+      }),
+      chip("quiet", "ขอเงียบสักพัก", "I need a quiet moment", {
+        effect: { heard: 0.1 },
+        action: "rest",
+      }),
+    ],
+    never: bi(
+      "ยืนยันความรู้สึก ไม่ใช่ทุกข้อสรุป และไม่เคยยืนยันข้อสรุปที่ทำร้ายตัวเอง",
+      "Validate the feeling, not every conclusion, and never a conclusion that harms the person.",
+    ),
+    basis: "Validation levels (Linehan, DBT)",
+  },
+  {
+    id: "stay",
+    axis: 1,
+    layer: "heart",
+    stage: "relate",
+    focus: "lamp",
+    priority: 3,
+    anyTide: true,
+    name: bi("อยู่ด้วยโดยไม่แก้", "Stay without fixing"),
+    say: bi(
+      "ไม่ต้องหาทางออกตอนนี้ก็ได้ Luna จะนั่งตรงนี้ด้วยกันก่อน",
+      "We don't need a way out right now. I'll sit here with you first.",
+    ),
+    replies: [
+      chip("sit", "นั่งด้วยกันก่อน", "Sit with me", { effect: { heard: 0.25, openness: 0.05 } }),
+      chip("untangle", "อยากลองคลี่ดู", "I'd like to untangle it", {
+        effect: { heard: 0.1, next: "reason" },
+      }),
+    ],
+    never: bi("ความเงียบไม่ใช่บทสนทนาที่ล้มเหลว", "Silence is not a failed conversation."),
+    basis: "Person-centred presence (Rogers); non-directive support",
+  },
+
+  // ── Axis 3 · Soul · trauma-informed ─────────────────────────────────────
+  {
+    id: "pace",
+    axis: 3,
+    layer: "soul",
+    stage: "relate",
+    focus: "cushion",
+    priority: 0,
+    anyTide: true,
+    auto: (s) => s.sitting.includes("not_yet"),
+    name: bi("ให้เลือกจังหวะเอง", "Choice and pace"),
+    say: bi(
+      "เราไปเร็วแค่ไหนก็ได้ตามที่คุณเลือก จะเล่าต่อ บอกแค่หัวข้อ หรือหยุดตรงนี้ ถูกทั้งหมด",
+      "We go at the pace you choose. Say more, name only the headline, or stop here. Every one of those is right.",
+    ),
+    replies: [
+      chip("headline", "บอกแค่หัวข้อ", "Just the headline", { input: true }),
+      chip("more", "เล่าต่อ", "Say more", { effect: { heard: 0.15 } }),
+      chip("stop", "หยุดตรงนี้", "Stop here", { action: "rest" }),
+    ],
+    words: {
+      slot: "line",
+      prompt: bi("หัวข้อเดียว ไม่ต้องมีรายละเอียด", "One headline. No details needed."),
+      placeholder: bi("เช่น เรื่องที่บ้าน", "e.g. things at home"),
+      effect: { heard: 0.2, openness: 0.05 },
+      ack: bi("หัวข้อนี้พอแล้ว ไม่ต้องมีรายละเอียด", "The headline is enough. No details needed."),
+    },
+    never: bi(
+      "ห้ามขอรายละเอียดของบาดแผล หัวข้อเดียวพอ",
+      "Never ask for trauma details. A headline is enough.",
+    ),
+    basis: "Trauma-informed care: safety and choice (SAMHSA 2014)",
+  },
+  {
+    id: "protect",
+    axis: 3,
+    layer: "soul",
+    stage: "relate",
+    focus: "lamp",
+    priority: 4,
+    auto: (s) => s.turn >= 3,
+    name: bi("ให้เกียรติส่วนที่ปกป้องเรา", "Honour the protective part"),
+    say: bi(
+      "บางส่วนในเรามักถอยหรือปิดประตู เพื่อกันเราจากสิ่งที่เคยเจ็บ ถ้าส่วนนั้นพูดได้ มันอยากให้เรารู้อะไร",
+      "Sometimes a part of us steps back or closes the door, to keep us from something that once hurt. If that part could speak, what would it want us to know?",
+    ),
+    replies: [
+      chip("write", "เขียนแทนส่วนนั้น", "Write for that part", { input: true }),
+      chip("unknown", "ยังไม่รู้", "I don't know yet", { effect: { heard: 0.1 } }),
+      chip("leave", "ไม่อยากแตะ", "I'd rather not touch this", {
+        effect: { heard: 0.1 },
+        ack: bi(
+          "ไม่แตะก็ได้ ส่วนนั้นมีเหตุผลของมัน",
+          "We won't touch it. That part has its reasons.",
+        ),
+      }),
+    ],
+    words: {
+      slot: "part",
+      prompt: bi("หนึ่งประโยคจากส่วนนั้น", "One sentence from that part"),
+      placeholder: bi("เช่น ถ้าไม่หวังก็ไม่ผิดหวัง", "e.g. if I don't hope, I can't be let down"),
+      effect: { heard: 0.2, openness: 0.05 },
+      ack: bi(
+        "ขอบคุณส่วนนั้นที่ดูแลคุณมานาน",
+        "Thank you to that part for looking after you for so long.",
+      ),
+    },
+    never: bi(
+      "ห้ามตีตราว่าเป็นสไตล์ความผูกพันหรือกลไกป้องกันแบบไหน การวิเคราะห์แบบนั้นเป็นงานของผู้เชี่ยวชาญ",
+      "Never label an attachment style or a defence mechanism. That formulation belongs to clinicians.",
+    ),
+    basis: "Trauma-informed care; protective responses honoured without diagnosis",
+  },
+  {
+    id: "now",
+    axis: 3,
+    layer: "soul",
+    stage: "regulate",
+    focus: "window",
+    priority: 3,
+    auto: (s) => s.tide === "high" || s.tide === "low",
+    name: bi("ตอนนี้ ไม่ใช่ตอนนั้น", "Now, not then"),
+    say: bi(
+      "ลองมองรอบตัวหนึ่งรอบ แล้วหาสิ่งหนึ่งที่บอกว่า 'นี่คือตอนนี้' ไม่ใช่ตอนนั้น",
+      "Look around once and find one thing that tells you 'this is now', not then.",
+    ),
+    replies: [
+      chip("found", "เจอแล้ว", "Found one", { effect: { then: "tide" } }),
+      chip("hard", "ยังยาก", "Still hard", { effect: { still: true } }),
+      chip("stop", "หยุดก่อน", "Stop for now", { action: "rest" }),
+    ],
+    never: bi("ไม่พาย้อนกลับไปในความทรงจำ", "Never lead someone back into a memory."),
+    basis: "Orienting and grounding in trauma-informed stabilisation",
+  },
+
+  // ── Axis 4 · Heart · regulation ─────────────────────────────────────────
+  {
+    id: "exhale",
+    axis: 4,
+    layer: "heart",
+    stage: "regulate",
+    focus: "window",
+    priority: 1,
+    auto: (s) => s.tide === "high",
+    name: bi("หายใจออกยาว", "Long exhale"),
+    say: bi(
+      "หายใจออกให้ยาวกว่าหายใจเข้า สามรอบ เข้าสี่ ออกหก หายใจไปพร้อมคลื่นในหน้าต่าง",
+      "Breathe out longer than you breathe in, three times. In for four, out for six, with the waves in the window.",
+    ),
+    replies: [
+      chip("done", "ทำแล้ว", "Done", { effect: { then: "tide" } }),
+      chip("racing", "ยังพุ่งอยู่", "Still racing", { effect: { still: true } }),
+      chip("no-breath", "ไม่เอาการหายใจ", "Not breathing work", { effect: { then: "senses" } }),
+    ],
+    never: bi(
+      "ถ้าการจดจ่อที่ลมหายใจทำให้แย่ลง ให้หยุดทันทีแล้วเปลี่ยนไปใช้ประสาทสัมผัส",
+      "If attention to breath makes it worse, stop at once and switch to the senses.",
+    ),
+    basis: "Slow-paced breathing lowers arousal (Zaccaro et al. 2018)",
+  },
+  {
+    id: "senses",
+    axis: 4,
+    layer: "heart",
+    stage: "regulate",
+    focus: "lamp",
+    priority: 2,
+    auto: (s) => s.tide === "high",
+    name: bi("ประสาทสัมผัส สาม สอง หนึ่ง", "Senses three, two, one"),
+    say: bi(
+      "บอกชื่อสามอย่างที่เห็น สองเสียงที่ได้ยิน และหนึ่งอย่างที่มือสัมผัสอยู่",
+      "Name three things you can see, two sounds you can hear, and one thing your hands are touching.",
+    ),
+    replies: [
+      chip("done", "ทำแล้ว", "Done", { effect: { then: "tide" } }),
+      chip("racing", "ยังพุ่งอยู่", "Still racing", { effect: { still: true } }),
+      chip("stop", "หยุดก่อน", "Stop for now", { action: "rest" }),
+    ],
+    never: bi(
+      "ไม่ต้องทำให้ครบ แค่เริ่มก็พอ",
+      "It doesn't have to be complete. Starting is enough.",
+    ),
+    basis: "Sensory grounding, common in anxiety and trauma care",
+  },
+  {
+    id: "floor",
+    axis: 4,
+    layer: "heart",
+    stage: "regulate",
+    focus: "cushion",
+    priority: 1,
+    auto: (s) => s.tide === "low",
+    name: bi("เท้าแตะพื้น", "Feet on the floor"),
+    say: bi(
+      "ตอนน้ำลง ร่างกายมักหนักและอยู่ไกล ลองกดฝ่าเท้าลงพื้น หรือจับของอุ่นๆ สักอย่าง แล้วสังเกตว่ารู้สึกยังไง",
+      "At low tide the body often feels heavy and far away. Press your feet into the floor, or hold something warm, and notice how it feels.",
+    ),
+    replies: [
+      chip("felt", "รู้สึกถึงพื้นแล้ว", "I can feel the floor", { effect: { then: "tide" } }),
+      chip("numb", "ยังชาอยู่", "Still numb", { effect: { still: true } }),
+      chip("still", "ไม่อยากขยับ", "I don't want to move", { effect: { then: "stay" } }),
+    ],
+    never: bi(
+      "ไม่เร่งให้ลุก ไม่พูดว่า 'สู้ๆ'",
+      "Never hurry someone up or tell them to push through.",
+    ),
+    basis:
+      "Window of tolerance (Siegel 1999); gentle activation for low arousal (Ogden & Minton 2000)",
+  },
+  {
+    id: "warmth",
+    axis: 4,
+    layer: "heart",
+    stage: "regulate",
+    focus: "lamp",
+    priority: 2,
+    auto: (s) => s.tide === "low",
+    name: bi("มือที่อ่อนโยน", "A kind hand"),
+    say: bi(
+      "วางมือไว้ตรงที่รู้สึกหนัก อย่างที่เราทำให้เพื่อน แล้วอยู่ตรงนั้นสามลมหายใจ",
+      "Rest a hand where it feels heavy, the way you would for a friend, and stay there for three breaths.",
+    ),
+    replies: [
+      chip("done", "ทำแล้ว", "Done", { effect: { then: "tide" } }),
+      chip("numb", "ยังชาอยู่", "Still numb", { effect: { still: true } }),
+      chip("no-touch", "ไม่สะดวกสัมผัส", "Touch isn't right for me", { effect: { then: "now" } }),
+    ],
+    never: bi(
+      "ถ้าการสัมผัสตัวเองไม่ปลอดภัยสำหรับใคร ข้ามได้ทันที",
+      "If touch doesn't feel safe for someone, skipping is immediate and fine.",
+    ),
+    basis: "Soothing touch in compassion-focused work (Gilbert; Neff)",
+  },
+  {
+    id: "tide",
+    axis: 4,
+    layer: "heart",
+    stage: "relate",
+    focus: "window",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("เช็กระดับน้ำ", "Tide check"),
+    say: bi(
+      "ตอนนี้น้ำในใจอยู่ตรงไหน ขึ้นสูง พอดีฝั่ง หรือลงต่ำ",
+      "Where is the tide in you right now: high, at the shore, or low?",
+    ),
+    replies: [
+      chip("high", "ขึ้นสูง: พุ่ง ตั้งหลักยาก", "High: racing, hard to settle", {
+        effect: { tide: "high" },
+      }),
+      chip(
+        "shore",
+        "พอดีฝั่ง: คิดและรู้สึกได้พร้อมกัน",
+        "At the shore: I can think and feel at once",
+        {
+          effect: { tide: "shore" },
+        },
+      ),
+      chip("low", "ลงต่ำ: หนัก ชา อยู่ไกล", "Low: heavy, numb, far away", {
+        effect: { tide: "low" },
+      }),
+      chip("unsure", "ไม่แน่ใจ", "Not sure", { effect: { tide: "unknown", then: "stay" } }),
+    ],
+    never: bi(
+      "นี่ไม่ใช่คะแนน เป็นแค่คำที่คุณเลือกเอง",
+      "This is not a score. It is only the word you chose.",
+    ),
+    basis: "Window of tolerance as a plain-language self-check (Siegel 1999)",
+  },
+  {
+    id: "rest",
+    axis: 4,
+    layer: "heart",
+    stage: "rest",
+    focus: "cushion",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("พัก", "Rest"),
+    say: bi(
+      "พักเป็นคำตอบที่ถูก ห้องจะเก็บทุกอย่างไว้ให้ ไม่มีอะไรหายไป",
+      "Rest is a right answer. The room keeps everything for you; nothing is lost.",
+    ),
+    replies: [
+      chip("back", "กลับมานั่งต่อ", "Come back and sit", { effect: { then: "tide" } }),
+      chip("end", "พอแค่นี้สำหรับวันนี้", "That's enough for today", {
+        effect: { next: "rest" },
+        ack: bi(
+          "ราตรีสวัสดิ์ พระจันทร์จะเฝ้าห้องนี้ให้",
+          "Good night. The moon will keep watch over this room.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่ลงโทษการพัก ไม่มีอะไรลดลงเพราะการพัก",
+      "Rest is never punished. Nothing goes down because you rested.",
+    ),
+    basis: "Pacing; Lunar Spark law: skip and rest are valid outcomes",
+  },
+
+  // ── Axis 2 · Mind · CBT and ACT ─────────────────────────────────────────
+  {
+    id: "fact",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 1,
+    name: bi("แยกเรื่องจริงกับสิ่งที่ใจเดา", "Split fact from guess"),
+    say: bi(
+      "ลองแยกดูหนึ่งเรื่อง อะไรเกิดขึ้นจริง และอะไรที่ใจเดาต่อ เริ่มจากสิ่งที่เกิดขึ้นจริงก่อน",
+      "Let's split one thing: what actually happened, and what the mind guessed next. Start with what happened.",
+    ),
+    replies: [
+      chip("write", "เขียนสิ่งที่เกิดขึ้น", "Write what happened", { input: true }),
+      chip("not-ready", "ยังไม่พร้อมคลี่", "Not ready to untangle", { effect: { then: "stay" } }),
+    ],
+    words: {
+      slot: "fact",
+      prompt: bi("สิ่งที่เกิดขึ้นจริง หนึ่งบรรทัด", "What happened, in one line"),
+      placeholder: bi("เช่น หัวหน้ายังไม่ตอบข้อความ", "e.g. my manager hasn't replied"),
+      effect: { clarity: 0.2, then: "guess" },
+    },
+    never: bi(
+      "ไม่เถียงกับความคิด ไม่บอกว่ามันไร้เหตุผล แค่วางไว้ข้างเรื่องจริง",
+      "Never argue with the thought or call it irrational. Just set it beside the fact.",
+    ),
+    basis: "Cognitive model: situation, thought, feeling (Beck); ABC (Ellis)",
+  },
+  {
+    id: "guess",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 9,
+    auto: () => false,
+    name: bi("สิ่งที่ใจเดา", "What the mind guessed"),
+    say: bi(
+      "แล้วใจเดาต่อว่าอะไร เขียนตามเสียงที่ดังในหัวได้เลย",
+      "And what did the mind guess next? Write it the way it sounds in your head.",
+    ),
+    replies: [
+      chip("write", "เขียนสิ่งที่ใจเดา", "Write the guess", { input: true }),
+      chip("none", "ใจไม่ได้เดาอะไร", "It didn't guess anything", { effect: { clarity: 0.1 } }),
+    ],
+    words: {
+      slot: "guess",
+      prompt: bi("สิ่งที่ใจเดา หนึ่งบรรทัด", "The guess, in one line"),
+      placeholder: bi("เช่น เขาคงไม่พอใจงานเรา", "e.g. they must be unhappy with my work"),
+      effect: { clarity: 0.2, then: "defuse" },
+      ack: bi(
+        "ตอนนี้เรื่องจริงกับสิ่งที่เดาอยู่คนละถาดแล้ว",
+        "Now what happened and what was guessed sit in separate trays.",
+      ),
+    },
+    never: bi(
+      "ความคิดไม่ใช่ข้อเท็จจริง และไม่ใช่ความผิด",
+      "A thought is not a fact, and it is not a fault.",
+    ),
+    basis: "Automatic thoughts (Beck 1979)",
+  },
+  {
+    id: "defuse",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 2,
+    name: bi("ถอยห่างจากความคิด", "Defusion"),
+    say: bi(
+      "ลองพูดความคิดนั้นใหม่ว่า 'ฉันกำลังมีความคิดว่า…' แล้วสังเกตว่ามันหนักเท่าเดิมไหม",
+      "Say the thought again as 'I'm having the thought that…' and notice whether it weighs the same.",
+    ),
+    replies: [
+      chip("lighter", "เบาลงนิดหนึ่ง", "A little lighter", {
+        effect: { clarity: 0.2, openness: 0.05 },
+      }),
+      chip("same", "เท่าเดิม", "The same", {
+        effect: { clarity: 0.1, then: "control" },
+        ack: bi("เท่าเดิมก็เป็นข้อมูล ไม่ใช่ความล้มเหลว", "The same is information, not failure."),
+      }),
+      chip("heavier", "หนักขึ้น", "Heavier", {
+        effect: { flag: "heavier", then: "tide" },
+        ack: bi(
+          "ขอบคุณที่บอก เราหยุดคลี่ก่อน แล้วกลับมาดูระดับน้ำ",
+          "Thank you for saying so. We'll stop untangling and check the tide.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่สัญญาว่าความคิดจะหายไป การถอยห่างคลายแรงยึด ไม่ได้ลบเนื้อหา",
+      "Never promise the thought will vanish. Defusion loosens the grip; it doesn't erase the content.",
+    ),
+    basis: "Cognitive defusion (ACT; Hayes, Strosahl & Wilson)",
+  },
+  {
+    id: "should",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 0,
+    auto: (s) => s.should,
+    name: bi("จาก 'ควร' เป็น 'อยาก'", "From 'should' to 'want'"),
+    say: bi(
+      "คำว่า 'ควร' มักมาพร้อมไม้บรรทัดของคนอื่น ถ้าเปลี่ยนเป็น 'ฉันอยากให้… เพราะ…' ประโยคนี้จะเป็นยังไง",
+      "'Should' often comes with someone else's ruler. If it became 'I want… because…', how would the sentence go?",
+    ),
+    replies: [
+      chip("write", "ลองเขียนใหม่", "Rewrite it", { input: true }),
+      chip("not-yet", "ยังนึกไม่ออก", "I can't find it yet", { effect: { clarity: 0.05 } }),
+    ],
+    words: {
+      slot: "line",
+      prompt: bi("ฉันอยากให้… เพราะ…", "I want… because…"),
+      placeholder: bi(
+        "เช่น ฉันอยากทำงานให้ดีเพราะใส่ใจทีม",
+        "e.g. I want to do this well because I care about my team",
+      ),
+      effect: { clarity: 0.2, openness: 0.1 },
+    },
+    never: bi(
+      "ไม่ตัดสินว่ามาตรฐานของเขาผิด แค่ดูว่าเป็นไม้บรรทัดของใคร",
+      "Never judge the standard. Just notice whose ruler it is.",
+    ),
+    basis: "'Should' statements (Burns); rules and values (ACT)",
+  },
+  {
+    id: "control",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 3,
+    name: bi("ส่วนที่อยู่ในมือ", "What's in your hands"),
+    say: bi(
+      "ในเรื่องนี้ มีส่วนไหนอยู่ในมือคุณจริงๆ บ้าง แม้จะเล็กแค่หนึ่งนิ้ว",
+      "In all of this, which part is really in your hands, even if it's only a finger's width?",
+    ),
+    replies: [
+      chip("write", "เขียนส่วนนั้น", "Write that part", { input: true }),
+      chip("nothing", "ตอนนี้ไม่มีเลย", "Nothing right now", {
+        effect: { clarity: 0.1, openness: 0.05, next: "meaning" },
+        ack: bi(
+          "งั้นเรื่องนี้เป็นสิ่งที่ต้องแบก ไม่ใช่สิ่งที่ต้องแก้ แบกไว้วันนี้ก็พอแล้ว",
+          "Then this one is for carrying, not fixing. Carrying it today is enough.",
+        ),
+      }),
+    ],
+    words: {
+      slot: "line",
+      prompt: bi("ส่วนที่อยู่ในมือ หนึ่งบรรทัด", "The part in your hands, one line"),
+      placeholder: bi("เช่น ถามเขาตรงๆ หนึ่งคำถาม", "e.g. ask them one direct question"),
+      effect: { clarity: 0.25 },
+    },
+    never: bi(
+      "ไม่โยนให้เขาแก้ทุกอย่างคนเดียว",
+      "Never hand someone the job of fixing everything alone.",
+    ),
+    basis: "Acceptance and committed action (ACT)",
+  },
+  {
+    id: "step",
+    axis: 2,
+    layer: "mind",
+    stage: "reason",
+    focus: "desk",
+    priority: 4,
+    auto: (s) => s.clarity >= 0.35,
+    name: bi("ก้าวเล็กหนึ่งก้าว", "One small step"),
+    say: bi(
+      "อยากได้ก้าวเล็กๆ ที่ลองได้ ข้ามได้ หยุดได้ไหม Compass จะเลือกจากคำตอบของคุณเอง ไม่ใช่จากการเดา",
+      "Would you like one small step you can try, skip or stop? Compass chooses it from your own answers, never from guesses.",
+    ),
+    replies: [
+      chip("compass", "เปิด Compass", "Open Compass", {
+        effect: { clarity: 0.1 },
+        action: "compass",
+      }),
+      chip("later", "ไม่ใช่ตอนนี้", "Not now", { effect: { next: "meaning" } }),
+    ],
+    never: bi(
+      "ก้าวต้องเล็ก ย้อนได้ และมีกติกาหยุด ไม่ใช่ใบสั่ง",
+      "A step is small, reversible and has a stop rule. Never a prescription.",
+    ),
+    basis: "Behavioural experiments (Bennett-Levy et al. 2004); Lunar Spark Compass law",
+  },
+
+  // ── Axis 5 · Spirit and Soul · meaning, story, values ───────────────────
+  {
+    id: "value",
+    axis: 5,
+    layer: "spirit",
+    stage: "meaning",
+    focus: "window",
+    priority: 1,
+    name: bi("สิ่งที่ให้ค่า", "What you care about"),
+    say: bi(
+      "ที่เรื่องนี้เจ็บ อาจเพราะมันแตะสิ่งที่คุณให้ค่า สิ่งนั้นคืออะไร",
+      "Maybe this hurts because it touches something you care about. What is it?",
+    ),
+    replies: [
+      chip("people", "คนที่รัก", "People I love", {
+        effect: { openness: 0.25 },
+        mark: "value",
+        ack: VALUE_ACK,
+      }),
+      chip("fair", "ความยุติธรรม", "Fairness", {
+        effect: { openness: 0.25 },
+        mark: "value",
+        ack: VALUE_ACK,
+      }),
+      chip("free", "อิสระ", "Freedom", {
+        effect: { openness: 0.25 },
+        mark: "value",
+        ack: VALUE_ACK,
+      }),
+      chip("make", "การได้สร้างอะไรสักอย่าง", "Making things", {
+        effect: { openness: 0.25 },
+        mark: "value",
+        ack: VALUE_ACK,
+      }),
+      chip("peace", "ความสงบ", "Peace", {
+        effect: { openness: 0.25 },
+        mark: "value",
+        ack: VALUE_ACK,
+      }),
+      chip("own", "คำของฉันเอง", "My own word", { input: true }),
+    ],
+    words: {
+      slot: "value",
+      prompt: bi("สิ่งที่คุณให้ค่า", "What you care about"),
+      placeholder: bi("เช่น ความซื่อตรง", "e.g. honesty"),
+      effect: { openness: 0.25 },
+      ack: VALUE_ACK,
+    },
+    never: bi(
+      "ไม่เปลี่ยนความเจ็บเป็นบทเรียน ไม่พูดว่า 'ทุกอย่างเกิดขึ้นมีเหตุผล'",
+      "Never turn pain into a lesson or say 'everything happens for a reason'.",
+    ),
+    basis: "Values work in ACT (Wilson & Murrell 2004)",
+  },
+  {
+    id: "name-it",
+    axis: 5,
+    layer: "soul",
+    stage: "meaning",
+    focus: "seam",
+    priority: 2,
+    name: bi("ตั้งชื่อให้ปม", "Name the knot"),
+    say: bi(
+      "ถ้าสิ่งที่กดทับคุณเป็นตัวละครตัวหนึ่ง คุณจะตั้งชื่อมันว่าอะไร มันคือ 'มัน' ไม่ใช่ 'คุณ'",
+      "If what's pressing on you were a character, what would you call it? It is 'it', not 'you'.",
+    ),
+    replies: [
+      chip("write", "ตั้งชื่อ", "Name it", { input: true }),
+      chip("not-ready", "ยังไม่อยากตั้งชื่อ", "Not ready to name it", {
+        effect: { openness: 0.05 },
+      }),
+    ],
+    words: {
+      slot: "knot",
+      prompt: bi("ชื่อของมัน", "Its name"),
+      placeholder: bi("เช่น เจ้าเสียงเร่ง", "e.g. the Hurry Voice"),
+      effect: { openness: 0.15, heard: 0.05 },
+      ack: bi(
+        "ปมที่มีชื่อกลายเป็นรอยทองบนผนัง ไม่ได้หายไป แต่ไม่ใช่ตัวคุณ",
+        "A named knot becomes a gold seam on the wall. It doesn't vanish, but it isn't you.",
+      ),
+    },
+    never: bi("ไม่บังคับให้ต้องเห็นด้านดีของปม", "Never require a bright side."),
+    basis: "Externalising conversations (White & Epston 1990)",
+  },
+  {
+    id: "chapter",
+    axis: 5,
+    layer: "soul",
+    stage: "meaning",
+    focus: "wall",
+    priority: 3,
+    name: bi("ชื่อบทของช่วงนี้", "This chapter's title"),
+    say: bi(
+      "ถ้าช่วงนี้เป็นบทหนึ่งในหนังสือชีวิตคุณ บทนี้ชื่ออะไร ไม่ต้องสวย แค่จริง",
+      "If this stretch were a chapter in the book of your life, what would it be called? It doesn't need to be beautiful, just true.",
+    ),
+    replies: [
+      chip("write", "ตั้งชื่อบท", "Title it", { input: true }),
+      chip("skip", "ข้าม", "Skip", { effect: {} }),
+    ],
+    words: {
+      slot: "chapter",
+      prompt: bi("ชื่อบท", "Chapter title"),
+      placeholder: bi("เช่น บทที่ยังเดินอยู่", "e.g. the chapter still walking"),
+      effect: { openness: 0.15 },
+    },
+    never: bi(
+      "ไม่เร่งให้เติบโต การเติบโตสังเกตได้ แต่สั่งไม่ได้",
+      "Growth can be noticed, never demanded.",
+    ),
+    basis: "Narrative identity (McAdams 2001); post-traumatic growth (Tedeschi & Calhoun 2004)",
+  },
+  {
+    id: "light",
+    axis: 5,
+    layer: "spirit",
+    stage: "meaning",
+    focus: "window",
+    priority: 4,
+    name: bi("แสงเล็กๆ ของวันนี้", "Today's small light"),
+    say: bi(
+      "ก่อนพัก ลองหาแสงเล็กๆ หนึ่งอย่างของวันนี้ คน เสียง หรือช่วงเวลาไหนก็ได้",
+      "Before we rest, look for one small light from today: a person, a sound, a moment.",
+    ),
+    replies: [
+      chip("write", "เขียนแสงนั้น", "Write that light", { input: true }),
+      chip("none", "วันนี้ยังไม่เจอ", "None today", {
+        action: "rest",
+        ack: bi(
+          "ไม่เป็นไร คืนนี้พระจันทร์จะเฝ้าแทน",
+          "That's all right. The moon will keep watch tonight.",
+        ),
+      }),
+    ],
+    words: {
+      slot: "light",
+      prompt: bi("แสงเล็กๆ ของวันนี้", "Today's small light"),
+      placeholder: bi("เช่น ชาอุ่นตอนบ่าย", "e.g. warm tea in the afternoon"),
+      effect: { openness: 0.2, next: "rest" },
+    },
+    never: bi(
+      "ไม่บังคับให้ขอบคุณหรือมองโลกแง่บวก 'ไม่เจอ' ก็เป็นคำตอบ",
+      "Never force gratitude or positivity. 'None' is an answer.",
+    ),
+    basis: "Savouring (Bryant & Veroff 2007), offered and never required",
+  },
+
+  // ── Axis 6 · Guard · boundaries and escalation ──────────────────────────
+  {
+    id: "ask",
+    axis: 6,
+    layer: "guard",
+    stage: "door",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ถามตรงๆ ด้วยความใส่ใจ", "Ask directly, with care"),
+    say: bi(
+      "ขอถามตรงๆ เพราะมันสำคัญ ตอนนี้คุณมีความคิดอยากตาย หรืออยากทำร้ายตัวเองไหม",
+      "I'm going to ask directly, because it matters: are you having thoughts of dying, or of hurting yourself, right now?",
+    ),
+    replies: [
+      chip("yes", "ใช่", "Yes", { effect: { guard: "now" } }),
+      chip("unsure", "ไม่แน่ใจ", "I'm not sure", { effect: { guard: "now" } }),
+      chip("no", "ไม่ใช่", "No", {
+        effect: { guard: "open", then: "tide" },
+        ack: bi(
+          "ขอบคุณที่ตอบ ประตูคนจริงยังอยู่ตรงนี้เสมอ",
+          "Thank you for answering. The human door stays right here.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่สำรวจเหมือนปริศนา ไม่ต่อรอง ไม่สัญญาว่าจะเก็บเป็นความลับ",
+      "Never explore it like a puzzle, never bargain, never promise secrecy.",
+    ),
+    basis: "Asking directly about suicide does not raise risk (Dazzi et al. 2014)",
+  },
+  {
+    id: "door-now",
+    axis: 6,
+    layer: "guard",
+    stage: "door",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ประตูคนจริง ตอนนี้", "The human door, now"),
+    say: bi(
+      "เรื่องนี้เป็นของคน ไม่ใช่ของห้องนี้ โทรได้เลยโดยไม่ต้องตอบคำถามก่อน ถ้ามีใครอยู่ใกล้ๆ ขอให้เขามาอยู่ด้วยตอนนี้",
+      "This belongs with people, not with this room. You can call now without answering any questions first. If someone is near, ask them to be with you now.",
+    ),
+    replies: [chip("back", "กลับเข้าห้อง", "Back to the room", { effect: {} })],
+    never: bi(
+      "Luna ไม่เป็นหมอ ไม่เป็นสายด่วน และไม่แกล้งว่ามีคนรอสาย",
+      "Luna is not a doctor or a hotline, and never pretends someone is waiting on the line.",
+    ),
+    basis: "Lunar Spark law: the human door stays human",
+  },
+  {
+    id: "door",
+    axis: 6,
+    layer: "guard",
+    stage: "door",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ประตูคนจริง", "The human door"),
+    say: bi(
+      "นี่คือประตูไปหาคนจริง ใช้ได้ทุกเมื่อ ไม่ต้องผ่านห้องนี้ก่อน",
+      "This is the door to real people. Use it any time; you never have to pass through this room first.",
+    ),
+    replies: [chip("back", "กลับเข้าห้อง", "Back to the room", { effect: {} })],
+    never: bi(
+      "ห้องนี้ไม่ใช่ด่านที่ต้องผ่านก่อนไปหาคน",
+      "This room is never a gate you must pass before reaching people.",
+    ),
+    basis: "Lunar Spark law: professional care is a separate authority",
+  },
+  {
+    id: "pause",
+    axis: 6,
+    layer: "guard",
+    stage: "regulate",
+    focus: "cushion",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("พักการประคอง", "Pause the steadying"),
+    say: bi(
+      "เราประคองกันมาหลายรอบแล้ว แต่น้ำยังไม่ลง หยุดตรงนี้ได้ และประตูคนจริงอยู่ข้างๆ เสมอ",
+      "We've steadied for several rounds and the tide hasn't settled. It's all right to stop here, and the human door is always beside you.",
+    ),
+    replies: [
+      chip("rest", "พักก่อน", "Rest", { action: "rest" }),
+      chip("door", "เปิดประตูคน", "Open the human door", { action: "door" }),
+      chip("again", "ลองอีกรอบ", "One more round", { effect: { streak: 2 } }),
+    ],
+    never: bi(
+      "ไม่วนเครื่องมือเดิมไปเรื่อยๆ เมื่อมันไม่ช่วย",
+      "Never loop the same tool when it isn't helping.",
+    ),
+    basis: "Stepped care: self-help has limits (NICE CG123, 2011)",
+  },
+  {
+    id: "lane",
+    axis: 6,
+    layer: "guard",
+    stage: "relate",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ทางผู้เชี่ยวชาญ", "The professional lane"),
+    say: bi(
+      "คุณบอกว่าอยากได้คนช่วย ทางนั้นเปิดได้เลย ไม่ต้องผ่านห้องนี้ก่อน",
+      "You said you want a person to help. That lane is open now; you don't have to pass through this room first.",
+    ),
+    replies: [
+      chip("door", "ดูช่องทาง", "See the lines", { action: "door" }),
+      chip("stay", "อยู่ในห้องต่อ", "Stay in the room", { effect: { next: "relate" } }),
+    ],
+    never: bi(
+      "การเลือกผู้เชี่ยวชาญไม่ใช่ความล้มเหลว และห้องนี้ไม่ใช่ด่านที่ต้องผ่านก่อน",
+      "Choosing a professional is not failure, and this room is never a gate.",
+    ),
+    basis: "Lunar Spark Compass law: professional support is never a prerequisite",
+  },
+];
+
+const BY_ID = new Map(MOVES.map((m) => [m.id, m]));
+
+export function getMove(id: string | null | undefined): Move | null {
+  return id ? (BY_ID.get(id) ?? null) : null;
+}

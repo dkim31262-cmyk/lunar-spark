@@ -34,7 +34,8 @@ Release stays `v0.1-review`. Lineage stays `Career Experiment Room → Living La
 4. `src/lib/lunar/canon.ts` — Secret Room + sit tags
 5. `src/lib/lunar/sit.ts` — Healing Partner server
 6. `src/routes/secret.tsx` — Secret Room
-7. Then the one file your repair actually touches
+7. `ATLAS.md` — only if your repair touches Luna Core (`src/lib/lunar/atlas`, `/atlas`)
+8. Then the one file your repair actually touches
 
 ## How to edit
 

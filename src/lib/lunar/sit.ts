@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { partnerHint, partnerLine, type PartnerHint } from "@/lib/lunar/atlas/core";
 import { SIT_IDS, type SitId } from "@/lib/lunar/canon";
 import { LANG_NAME, LOCALES, messages, type Locale } from "@/lib/lunar/i18n";
 
@@ -18,6 +19,7 @@ type Payload = {
     support: string;
   } | null;
   history: Turn[];
+  atlas: PartnerHint | null;
 };
 
 function asLocale(raw: unknown): Locale {
@@ -52,7 +54,7 @@ function clean(input: unknown): Payload {
         })
     : [];
   if (!message) throw new Error("empty");
-  return { message, sitting, compass, history, locale: asLocale(d.locale) };
+  return { message, sitting, compass, history, locale: asLocale(d.locale), atlas: partnerHint(d.atlas) };
 }
 
 export const sitWithPartner = createServerFn({ method: "POST" })
@@ -107,7 +109,8 @@ Laws:
 - If they express wanting to die or immediate danger: do not explore it as a puzzle. Tell them to contact 1669 / 1323 / 02-113-6789 in Thailand, their local emergency number, or a person with them now.
 
 ${sittingLine}
-${compassLine}`,
+${compassLine}
+${partnerLine(data.atlas)}`,
           },
           ...data.history.map((t) => ({ role: t.role, content: t.content })),
           { role: "user", content: data.message },

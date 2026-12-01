@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as HandoffRouteImport } from './routes/handoff'
 import { Route as PatronRouteImport } from './routes/patron'
 import { Route as ReviewRouteImport } from './routes/review'
@@ -18,6 +19,11 @@ import { Route as SecretRouteImport } from './routes/secret'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtlasRoute = AtlasRouteImport.update({
+  id: '/atlas',
+  path: '/atlas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HandoffRoute = HandoffRouteImport.update({
@@ -43,6 +49,7 @@ const SecretRoute = SecretRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/atlas': typeof AtlasRoute
   '/handoff': typeof HandoffRoute
   '/patron': typeof PatronRoute
   '/review': typeof ReviewRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/atlas': typeof AtlasRoute
   '/handoff': typeof HandoffRoute
   '/patron': typeof PatronRoute
   '/review': typeof ReviewRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/atlas': typeof AtlasRoute
   '/handoff': typeof HandoffRoute
   '/patron': typeof PatronRoute
   '/review': typeof ReviewRoute
@@ -65,14 +74,16 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/handoff' | '/patron' | '/review' | '/secret'
+  fullPaths: '/' | '/atlas' | '/handoff' | '/patron' | '/review' | '/secret'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/handoff' | '/patron' | '/review' | '/secret'
-  id: '__root__' | '/' | '/handoff' | '/patron' | '/review' | '/secret'
+  to: '/' | '/atlas' | '/handoff' | '/patron' | '/review' | '/secret'
+  id:
+    '__root__' | '/' | '/atlas' | '/handoff' | '/patron' | '/review' | '/secret'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AtlasRoute: typeof AtlasRoute
   HandoffRoute: typeof HandoffRoute
   PatronRoute: typeof PatronRoute
   ReviewRoute: typeof ReviewRoute
@@ -86,6 +97,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atlas': {
+      id: '/atlas'
+      path: '/atlas'
+      fullPath: '/atlas'
+      preLoaderRoute: typeof AtlasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/handoff': {
@@ -121,6 +139,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AtlasRoute: AtlasRoute,
   HandoffRoute: HandoffRoute,
   PatronRoute: PatronRoute,
   ReviewRoute: ReviewRoute,

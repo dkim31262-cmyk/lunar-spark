@@ -1,0 +1,1031 @@
+/* VOICE tender and calm: one person, at night, in their own room
+   IDEA a lantern-lit cutaway room at the edge of a moonlit harbour, the house's night and paper
+   PICTURE the isometric room: sea and moon in a Gothic window, lamp, desk trays, star map, human door
+   COLOUR night #05080d ground, paper #f1ead8 card, gold #c8a35c, spark #d89472, tide blue #8ca7bf
+   TYPE Instrument Serif + Noto Serif Thai for display, Manrope + Noto Sans Thai for working text
+   LAYOUT laptop: room left (about 60%) with the mirror strip under it, Luna's folio card right; phone: title, room, card, mirror */
+.atl,
+.atl-map {
+  --night: #05080d;
+  --paper: #f1ead8;
+  --paper2: #e8dcc3;
+  --ink: #211d18;
+  --gold: #c8a35c;
+  --gold2: #efdca6;
+  --spark: #d89472;
+  --muted: #8b9aa8;
+  --line: rgba(200, 163, 92, 0.27);
+  color-scheme: dark;
+}
+.atl *,
+.atl-map * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.atl {
+  color: #eef2f5;
+  background:
+    radial-gradient(circle at 16% 6%, rgba(140, 167, 191, 0.1), transparent 42%),
+    radial-gradient(circle at 86% 26%, rgba(200, 163, 92, 0.08), transparent 40%), #05080d;
+  padding-block: clamp(22px, 4vw, 56px);
+}
+.atl-wrap {
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+}
+.atl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px 28px;
+  flex-wrap: wrap;
+  margin-bottom: clamp(12px, 2.2vw, 24px);
+}
+.atl-kicker {
+  margin: 0;
+  color: var(--gold);
+  font:
+    600 0.82rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+.atl h1 {
+  margin: 8px 0 10px;
+  font:
+    400 clamp(2rem, 4.4vw, 3.3rem)/1.06 "Instrument Serif",
+    "Noto Serif Thai",
+    serif;
+  letter-spacing: -0.02em;
+  color: var(--gold2);
+  max-width: 22ch;
+}
+.atl h1 .atl-en {
+  display: block;
+  font-size: 0.52em;
+  line-height: 1.2;
+  color: #cdbb8f;
+  margin-top: 8px;
+  letter-spacing: 0;
+  opacity: 1;
+}
+.atl-lede {
+  margin: 0;
+  color: #b6c0c8;
+  max-width: 62ch;
+  font:
+    400 1rem/1.75 "Noto Serif Thai",
+    "Instrument Serif",
+    serif;
+}
+.atl-en {
+  display: block;
+  opacity: 0.72;
+  font-size: 0.88em;
+  margin-top: 2px;
+}
+.atl-en-inline {
+  opacity: 0.72;
+}
+.atl-sep {
+  opacity: 0.5;
+}
+.atl-view {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.atl-view button {
+  border: 0;
+  background: transparent;
+  color: #b6c0c8;
+  font:
+    600 0.82rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 0 13px;
+  cursor: pointer;
+}
+.atl-view button[aria-pressed="true"] {
+  background: var(--gold2);
+  color: #090d10;
+}
+.atl-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  grid-template-areas: "room card" "mirror card";
+  column-gap: clamp(16px, 3vw, 40px);
+  align-items: start;
+}
+.atl-roomwrap {
+  grid-area: room;
+}
+.atl-room {
+  margin: 0;
+  position: relative;
+  aspect-ratio: 640/500;
+  width: 100%;
+}
+.atl-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.atl-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 0;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(9, 17, 26, 0.75);
+  color: #e8edf1;
+  font:
+    400 0.95rem/1.5 "Noto Serif Thai",
+    serif;
+}
+.atl-caption b {
+  color: var(--gold2);
+  font:
+    600 0.82rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-caption .atl-text-btn {
+  color: #cdbb8f;
+  margin-left: auto;
+  font-size: 1.2rem;
+  text-decoration: none;
+}
+.atl-mirror {
+  grid-area: mirror;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.atl-mirror li {
+  padding: 12px 12px 4px 0;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+.atl-mirror b {
+  color: var(--gold2);
+  font:
+    600 0.82rem/1.3 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-mirror span {
+  color: #e8edf1;
+  font:
+    400 0.95rem/1.45 "Noto Serif Thai",
+    serif;
+}
+.atl-mirror small {
+  color: var(--muted);
+  font:
+    400 0.8rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-card {
+  grid-area: card;
+  background: linear-gradient(150deg, var(--paper), var(--paper2));
+  color: var(--ink);
+  border-radius: 4px 24px 24px 4px;
+  padding: clamp(18px, 2.4vw, 30px);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45);
+}
+.atl-path {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.atl-path li {
+  border-top: 2px solid rgba(88, 68, 38, 0.2);
+  padding-top: 6px;
+  color: #8b7759;
+  font:
+    600 0.78rem/1.3 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-path li.on {
+  border-top-color: var(--ink);
+  color: var(--ink);
+}
+.atl-who {
+  margin: 0 0 6px;
+  color: #8c7145;
+  font:
+    700 0.76rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.atl-say {
+  outline: none;
+  font:
+    400 clamp(1.08rem, 1.6vw, 1.22rem)/1.65 "Noto Serif Thai",
+    "Instrument Serif",
+    serif;
+  color: #2a231b;
+  margin-bottom: 14px;
+}
+.atl-say p {
+  margin: 0;
+}
+.atl-say .atl-en {
+  margin-top: 6px;
+  font-size: 0.9em;
+  color: #5f513d;
+  opacity: 1;
+}
+.atl-ack {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--spark);
+  color: #6d5a40;
+  font:
+    400 0.92rem/1.6 "Noto Serif Thai",
+    serif;
+}
+.atl-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.atl-reply {
+  text-align: left;
+  border: 1px solid rgba(88, 68, 38, 0.3);
+  background: rgba(255, 255, 255, 0.38);
+  color: #2d251c;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 10px 14px;
+  font:
+    500 0.98rem/1.45 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.atl-reply:hover {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(88, 68, 38, 0.55);
+}
+.atl-reply .atl-en {
+  font-size: 0.86em;
+  color: #6d5a40;
+  opacity: 1;
+}
+.atl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 14px;
+}
+.atl-chip {
+  border: 1px solid rgba(88, 68, 38, 0.3);
+  background: transparent;
+  color: #4a3c2c;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 6px 14px;
+  font:
+    600 0.9rem/1.3 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  cursor: pointer;
+  text-align: left;
+}
+.atl-chip:hover {
+  background: rgba(88, 68, 38, 0.06);
+}
+.atl-chip.on {
+  background: #2a241c;
+  border-color: #2a241c;
+  color: #f2e7ce;
+}
+.atl-chip .atl-en {
+  font-size: 0.82em;
+  opacity: 0.75;
+}
+.atl-chip.spark {
+  color: #8a4f37;
+  border-color: rgba(137, 95, 75, 0.45);
+}
+.atl-q {
+  margin: 6px 0 8px;
+  font:
+    600 0.95rem/1.5 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  color: #3b3024;
+}
+.atl-tides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.atl-tide {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  border: 1px solid rgba(88, 68, 38, 0.3);
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 14px;
+  padding: 10px 12px;
+  min-height: 64px;
+  cursor: pointer;
+  color: #2d251c;
+}
+.atl-tide .atl-tidemark {
+  grid-row: 1 / span 2;
+  color: #4f6f8c;
+}
+.atl-tide b {
+  font:
+    600 0.95rem/1.3 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-tide small {
+  color: #6d5a40;
+  font:
+    400 0.8rem/1.35 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-tide.on {
+  background: #2a241c;
+  color: #f2e7ce;
+  border-color: #2a241c;
+}
+.atl-tide.on small {
+  color: #d8c9a8;
+}
+.atl-tide.on .atl-tidemark {
+  color: var(--gold2);
+}
+.atl-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid #2b251d;
+  background: #2b251d;
+  color: #f4ead5;
+  font:
+    700 0.95rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  cursor: pointer;
+}
+.atl-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.atl-text-btn {
+  border: 0;
+  background: transparent;
+  color: #6d5a40;
+  font:
+    600 0.86rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  min-height: 44px;
+  padding: 0 8px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(109, 90, 64, 0.35);
+}
+.atl-door-btn {
+  margin-left: auto;
+  border: 1px solid rgba(137, 95, 75, 0.5);
+  background: transparent;
+  color: #8a4f37;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 14px;
+  font:
+    700 0.86rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  cursor: pointer;
+}
+.atl-door-btn:hover {
+  background: rgba(216, 148, 114, 0.12);
+}
+.atl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(88, 68, 38, 0.2);
+}
+.atl-reset {
+  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  color: #6d5a40;
+  font:
+    400 0.82rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-reset .atl-text-btn {
+  font-size: 0.8rem;
+  min-height: 36px;
+  opacity: 0.8;
+}
+.atl-muted {
+  color: #7d6b50;
+}
+.atl-small {
+  font:
+    400 0.82rem/1.5 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  margin: 8px 0 0;
+}
+.atl-words label {
+  display: block;
+  font:
+    600 0.9rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  color: #3b3024;
+  margin-bottom: 6px;
+}
+.atl-words input {
+  width: 100%;
+  font:
+    400 16px/1.4 "Noto Serif Thai",
+    serif;
+  color: #2a231b;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(88, 68, 38, 0.4);
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+}
+.atl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.atl-note {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(216, 148, 114, 0.16);
+  color: #6a3b29;
+  font:
+    500 0.92rem/1.55 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-lines {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.atl-lines a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  text-decoration: none;
+  color: #2a231b;
+  border: 1px solid rgba(88, 68, 38, 0.35);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.atl-lines a:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+.atl-lines b {
+  font:
+    400 1.65rem/1 "Instrument Serif",
+    serif;
+  white-space: nowrap;
+  color: #5b2f1f;
+}
+.atl-lines span {
+  font:
+    500 0.9rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-pacer {
+  height: 30px;
+  margin: -4px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    600 0.82rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  color: #4f6f8c;
+}
+.atl-pacer-bar {
+  width: 60px;
+  height: 8px;
+  border-radius: 999px;
+  background: #4f6f8c;
+  transform-origin: left center;
+  animation: atl-pace 10s ease-in-out infinite;
+}
+.atl-pacer-in {
+  animation: atl-in 10s linear infinite;
+}
+.atl-pacer-out {
+  animation: atl-out 10s linear infinite;
+}
+.atl-compass {
+  border-top: 1px solid rgba(88, 68, 38, 0.22);
+  margin-top: 6px;
+  padding-top: 8px;
+}
+.atl-compass-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.atl-compass-head b {
+  font:
+    400 1.55rem "Instrument Serif",
+    serif;
+}
+.atl-axis-row {
+  border: 0;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.atl-axis-row legend {
+  font:
+    600 0.86rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  color: #3b3024;
+  padding: 0;
+}
+.atl-axis-row .atl-chips {
+  margin: 6px 0 10px;
+}
+.atl-exp h4 {
+  margin: 6px 0;
+  font:
+    400 1.6rem/1.1 "Instrument Serif",
+    serif;
+}
+.atl-exp dl {
+  margin: 0 0 8px;
+  display: grid;
+}
+.atl-exp dt {
+  font:
+    700 0.7rem Manrope,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: #917a57;
+  margin-top: 8px;
+}
+.atl-exp dd {
+  margin: 2px 0 0;
+  font:
+    400 0.94rem/1.5 "Noto Serif Thai",
+    serif;
+}
+.atl-say-sm {
+  font:
+    400 1rem/1.6 "Noto Serif Thai",
+    serif;
+  margin: 6px 0 10px;
+}
+.atl-hit {
+  cursor: pointer;
+  outline: none;
+}
+.atl-hit:focus-visible path,
+.atl-hit:focus-visible polyline {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.atl button:focus-visible,
+.atl a:focus-visible,
+.atl input:focus-visible,
+.atl-map summary:focus-visible {
+  outline: 2px solid #6d5636;
+  outline-offset: 3px;
+}
+.atl-head button:focus-visible,
+.atl-caption button:focus-visible {
+  outline-color: var(--gold2);
+}
+.atl-figure,
+.atl-orb {
+  transition: transform 1.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.atl-orb-bob {
+  animation: atl-bob 4.5s ease-in-out infinite;
+}
+.atl-waves {
+  animation: atl-drift 7s linear infinite;
+}
+.atl-breath {
+  animation: atl-breathe 10s ease-in-out infinite;
+}
+.atl-door-pulse {
+  animation: atl-glow 2.8s ease-in-out infinite;
+}
+.atl-fade {
+  transition: opacity 1.2s ease;
+}
+@keyframes atl-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes atl-drift {
+  to {
+    transform: translateX(-24px);
+  }
+}
+@keyframes atl-breathe {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-8px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes atl-glow {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+@keyframes atl-pace {
+  0% {
+    transform: scaleX(0.25);
+  }
+  40% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.25);
+  }
+}
+@keyframes atl-in {
+  0%,
+  38% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes atl-out {
+  0%,
+  38% {
+    opacity: 0.25;
+  }
+  40%,
+  100% {
+    opacity: 1;
+  }
+}
+.atl-map {
+  color: #e8edf1;
+  background: #070c13;
+  border-top: 1px solid var(--line);
+  padding-block: clamp(36px, 6vw, 80px);
+}
+.atl-map-head {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px 40px;
+  align-items: end;
+  margin-bottom: 24px;
+}
+.atl-map h2 {
+  margin: 0;
+  font:
+    400 clamp(1.9rem, 3.6vw, 2.8rem)/1.08 "Instrument Serif",
+    "Noto Serif Thai",
+    serif;
+  color: var(--gold2);
+}
+.atl-map h2 .atl-en {
+  font-size: 0.55em;
+  color: #cdbb8f;
+  margin-top: 6px;
+  opacity: 1;
+}
+.atl-law {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.atl-law li {
+  padding: 14px 14px 14px 0;
+}
+.atl-law li + li {
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.atl-law-n {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--gold);
+  font:
+    600 0.8rem Manrope,
+    sans-serif;
+  margin-bottom: 8px;
+}
+.atl-law li[data-key="guard"] .atl-law-n {
+  color: var(--spark);
+  border-color: rgba(216, 148, 114, 0.5);
+}
+.atl-law b {
+  display: block;
+  color: #eef2f5;
+  font:
+    600 0.95rem/1.35 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-law p {
+  margin: 6px 0 0;
+  color: #9aa8b4;
+  font:
+    400 0.9rem/1.6 "Noto Serif Thai",
+    serif;
+}
+.atl-scroll {
+  overflow-x: auto;
+  margin-bottom: 24px;
+}
+.atl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font:
+    400 0.92rem/1.55 "Noto Serif Thai",
+    serif;
+}
+.atl-table th {
+  text-align: left;
+  color: var(--gold);
+  font:
+    600 0.8rem Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.atl-table td {
+  vertical-align: top;
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #d5dde3;
+}
+.atl-table td b {
+  color: #eef2f5;
+}
+.atl-nowrap {
+  white-space: nowrap;
+}
+.atl-basis {
+  color: #8b9aa8;
+  font:
+    400 0.82rem/1.45 Manrope,
+    sans-serif;
+}
+.atl-h3 {
+  margin: 28px 0 12px;
+  font:
+    400 clamp(1.4rem, 2.4vw, 1.8rem)/1.15 "Instrument Serif",
+    "Noto Serif Thai",
+    serif;
+  color: var(--gold2);
+}
+.atl-h3 .atl-en {
+  font-size: 0.7em;
+  color: #cdbb8f;
+  opacity: 1;
+}
+.atl-axis {
+  border-top: 1px solid var(--line);
+}
+.atl-axis:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.atl-axis summary {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  list-style: none;
+}
+.atl-axis summary::-webkit-details-marker {
+  display: none;
+}
+.atl-axis summary .atl-law-n {
+  grid-row: span 2;
+  margin: 0;
+}
+.atl-axis summary b {
+  font:
+    600 1rem/1.4 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+  color: #eef2f5;
+}
+.atl-axis summary small {
+  color: var(--muted);
+  font:
+    400 0.82rem/1.4 Manrope,
+    sans-serif;
+}
+.atl-axis[open] summary .atl-law-n {
+  background: var(--gold2);
+  color: #090d10;
+}
+.atl-boundary {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--spark);
+  color: #ead2c4;
+  background: rgba(216, 148, 114, 0.07);
+  font:
+    400 0.92rem/1.6 "Noto Serif Thai",
+    serif;
+}
+.atl-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 40px;
+}
+.atl-refuse {
+  margin: 0;
+  padding-left: 18px;
+  color: #d5dde3;
+  font:
+    400 0.95rem/1.65 "Noto Serif Thai",
+    serif;
+}
+.atl-refuse li {
+  margin-bottom: 8px;
+}
+.atl-code {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #09111a;
+  color: #d5c7a6;
+  font:
+    400 0.82rem/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  overflow-x: auto;
+  white-space: pre;
+}
+.atl-map .atl-muted {
+  color: #8b9aa8;
+}
+@media (max-width: 900px) {
+  .atl-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "room" "card" "mirror";
+    row-gap: 14px;
+  }
+  .atl-law {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atl-law li,
+  .atl-law li + li {
+    padding: 12px 0;
+    border-left: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .atl-law li .atl-law-n {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .atl-map-head,
+  .atl-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .atl-mirror {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .atl-tides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atl-card {
+    border-radius: 4px 18px 18px 4px;
+  }
+  .atl-stack thead {
+    display: none;
+  }
+  .atl-stack tr {
+    display: grid;
+    padding-block: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .atl-stack td {
+    display: block;
+    border: 0;
+    padding: 3px 0;
+  }
+  .atl-stack td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    color: var(--gold);
+    font:
+      600 0.74rem Manrope,
+      "Noto Sans Thai",
+      sans-serif;
+    margin-bottom: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atl-orb-bob,
+  .atl-waves,
+  .atl-breath,
+  .atl-door-pulse,
+  .atl-pacer-bar,
+  .atl-pacer-in,
+  .atl-pacer-out {
+    animation: none;
+  }
+  .atl-figure,
+  .atl-orb,
+  .atl-fade {
+    transition: none;
+  }
+}
+.atl-svg * {
+  pointer-events: none;
+}
+.atl-svg .atl-hit,
+.atl-svg .atl-hit * {
+  pointer-events: auto;
+}

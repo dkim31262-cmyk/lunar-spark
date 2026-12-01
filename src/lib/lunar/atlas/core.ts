@@ -1,0 +1,493 @@
+// Lunar Mind Atlas · Luna Core.
+// step(state, signal) → next state. Pure and deterministic.
+// Route (sequence law + tide gate), keep (soul marks), guard (axis 6). The room is drawn
+// from the result by scene.ts; the core never scores and never lowers what was earned.
+import { SIT_IDS, type SitId } from "../canon.ts";
+import { messages } from "../i18n.ts";
+import { scanWords } from "./guard.ts";
+import { getMove, MOVES } from "./moves.ts";
+import {
+  STAGES,
+  TIDES,
+  type AtlasState,
+  type Bi,
+  type Effect,
+  type GuardLevel,
+  type GuardReason,
+  type Lang,
+  type Mark,
+  type MarkKind,
+  type Move,
+  type Signal,
+  type Stage,
+  type Tide,
+} from "./types.ts";
+
+export const ATLAS_KEY = "lunar_spark_atlas_v0";
+export const BASE = { heard: 0.15, clarity: 0.2, openness: 0.15 } as const;
+const MAX_MARKS = 60;
+const MAX_WORDS = 140;
+const NEXT: Partial<Record<Stage, Stage>> = {
+  relate: "reason",
+  reason: "meaning",
+  meaning: "rest",
+};
+
+export function createAtlas(): AtlasState {
+  return {
+    v: "atlas.v1",
+    turn: 0,
+    visit: 1,
+    stage: "arrive",
+    stageTurns: 0,
+    sinceTide: 0,
+    tide: "unknown",
+    heard: BASE.heard,
+    clarity: BASE.clarity,
+    openness: BASE.openness,
+    marks: [],
+    sitting: [],
+    move: null,
+    used: [],
+    streak: 0,
+    heavier: 0,
+    should: false,
+    guard: { level: "open", reason: null },
+    afterDoor: false,
+    doorFrom: null,
+    ack: null,
+    inputOpen: false,
+    compass: false,
+  };
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const round = (n: number) => Math.round(n * 1000) / 1000;
+/** Layers only rise. A turn can add, never take away. */
+const up = (cur: number, d?: number) => (d && d > 0 ? round(clamp01(cur + d)) : cur);
+const rough = (t: Tide) => t === "high" || t === "low";
+const keep = (st: Stage): Stage =>
+  st === "arrive" || st === "rest" || st === "door" ? "relate" : st;
+const isTide = (t: unknown): t is Tide => (TIDES as readonly unknown[]).includes(t);
+const isStage = (t: unknown): t is Stage => (STAGES as readonly unknown[]).includes(t);
+
+function copy(s: AtlasState): AtlasState {
+  return {
+    ...s,
+    marks: [...s.marks],
+    sitting: [...s.sitting],
+    used: [...s.used],
+    guard: { ...s.guard },
+    doorFrom: s.doorFrom ? { ...s.doorFrom } : null,
+  };
+}
+
+function oneLine(text: unknown): string {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_WORDS);
+}
+
+function addMark(s: AtlasState, kind: MarkKind, text: string, bi?: Bi) {
+  const clean = oneLine(text);
+  if (!clean) return;
+  const mark: Mark = {
+    id: `${kind}-${s.visit}-${s.turn}-${s.marks.length}`,
+    kind,
+    text: clean,
+    turn: s.turn,
+  };
+  if (bi) mark.bi = bi;
+  s.marks = [...s.marks, mark].slice(-MAX_MARKS);
+}
+
+function apply(s: AtlasState, eff: Effect) {
+  s.heard = up(s.heard, eff.heard);
+  s.clarity = up(s.clarity, eff.clarity);
+  s.openness = up(s.openness, eff.openness);
+  if (eff.tide) {
+    const steadying = s.stage === "regulate";
+    s.tide = eff.tide;
+    if (eff.tide === "shore") s.streak = 0;
+    else if (rough(eff.tide) && steadying) s.streak += 1;
+  }
+  if (eff.still) s.streak += 1;
+  if (typeof eff.streak === "number") s.streak = eff.streak;
+  if (eff.flag === "should") s.should = true;
+  if (eff.flag === "heavier") s.heavier += 1;
+  if (eff.guard === "now") s.guard = { level: "now", reason: "asked" };
+  if (eff.guard === "open") s.guard = { level: "open", reason: null };
+}
+
+function show(s: AtlasState, id: string, stage: Stage): AtlasState {
+  if (stage !== s.stage) {
+    s.stage = stage;
+    s.stageTurns = 0;
+  } else {
+    s.stageTurns += 1;
+  }
+  s.move = id;
+  s.used = [...s.used, id].slice(-60);
+  s.sinceTide = id === "tide" ? 0 : s.sinceTide + 1;
+  s.inputOpen = false;
+  return s;
+}
+
+function toRest(s: AtlasState): AtlasState {
+  s.streak = 0;
+  s.heavier = 0;
+  s.compass = false;
+  if (s.guard.level === "pause" || s.guard.level === "ask")
+    s.guard = { level: "open", reason: null };
+  return show(s, "rest", "rest");
+}
+
+function toDoor(s: AtlasState, level: "now" | "human"): AtlasState {
+  if (s.stage !== "door") s.doorFrom = { stage: s.stage, move: s.move };
+  s.compass = false;
+  if (level === "now" || s.guard.level === "now") {
+    const reason: GuardReason = s.guard.reason ?? "self";
+    s.guard = { level: "now", reason };
+    if (reason !== "body") s.afterDoor = true;
+    return show(s, "door-now", "door");
+  }
+  s.guard = { level: "human", reason: s.guard.reason ?? "human" };
+  return show(s, "door", "door");
+}
+
+function progress(s: AtlasState): Stage {
+  if (s.stage === "relate") return s.heard >= 0.6 ? "reason" : "relate";
+  if (s.stage === "reason") return s.clarity >= 0.6 ? "meaning" : "reason";
+  if (s.stage === "meaning") return s.openness >= 0.75 ? "rest" : "meaning";
+  return "relate";
+}
+
+const needsTide = (s: AtlasState) =>
+  (s.tide === "unknown" && !s.used.includes("tide")) || s.sinceTide >= 6;
+
+function pick(s: AtlasState, stage: Stage): AtlasState {
+  if (stage === "rest") return toRest(s);
+  const pool = MOVES.filter((m) => m.stage === stage && (m.auto ? m.auto(s) : true)).sort(
+    (a, b) => a.priority - b.priority,
+  );
+  const fresh = pool.find((m) => !s.used.includes(m.id));
+  if (fresh) return show(s, fresh.id, stage);
+  if (stage === "regulate" && pool.length) {
+    const last = (id: string) => s.used.lastIndexOf(id);
+    const again = [...pool].sort((a, b) => last(a.id) - last(b.id))[0];
+    return show(s, again.id, stage);
+  }
+  const next = NEXT[stage];
+  if (!next || (s.afterDoor && next !== "rest")) return toRest(s);
+  if ((next === "reason" || next === "meaning") && needsTide(s)) return show(s, "tide", stage);
+  return pick(s, next);
+}
+
+/** Sequence law: the guard first, then the tide gate, then regulate → relate → reason → meaning. */
+function route(s: AtlasState, eff: Effect): AtlasState {
+  if (s.guard.level === "now") return toDoor(s, "now");
+  if (s.guard.level === "ask") return show(s, "ask", keep(s.stage));
+  if (s.heavier >= 2) {
+    s.heavier = 0;
+    s.guard = { level: "pause", reason: "loop" };
+    return show(s, "pause", "regulate");
+  }
+  if (eff.then) {
+    const m = getMove(eff.then);
+    if (m && (m.anyTide || m.stage === "regulate" || !rough(s.tide))) {
+      return show(s, m.id, m.id === "tide" ? keep(s.stage) : m.stage);
+    }
+  }
+  if (rough(s.tide)) {
+    if (s.streak >= 3) {
+      s.guard = { level: "pause", reason: "loop" };
+      return show(s, "pause", "regulate");
+    }
+    if (s.guard.level === "pause") s.guard = { level: "open", reason: null };
+    return pick(s, "regulate");
+  }
+  if (s.guard.level === "pause") s.guard = { level: "open", reason: null };
+  let target: Stage = eff.next ?? progress(s);
+  if (s.afterDoor && (target === "reason" || target === "meaning")) target = "relate";
+  if ((target === "reason" || target === "meaning") && needsTide(s))
+    return show(s, "tide", keep(s.stage));
+  return pick(s, target);
+}
+
+function cleanSitting(raw: unknown): SitId[] {
+  if (!Array.isArray(raw)) return [];
+  const ok = raw.filter((x): x is SitId => (SIT_IDS as readonly unknown[]).includes(x));
+  return [...new Set(ok)].slice(0, 7);
+}
+
+export function step(prev: AtlasState, sig: Signal): AtlasState {
+  const s = copy(prev);
+  s.ack = null;
+  switch (sig.kind) {
+    case "arrive": {
+      s.sitting = cleanSitting(sig.sitting);
+      s.tide = isTide(sig.tide) ? sig.tide : "unknown";
+      s.turn += 1;
+      s.stage = "arrive";
+      return route(s, {});
+    }
+    case "reply": {
+      const move = getMove(s.move);
+      const reply = move?.replies.find((r) => r.id === sig.reply);
+      if (!move || !reply) return prev;
+      if (move.id === "door" || move.id === "door-now") return step(prev, { kind: "return" });
+      if (reply.input && move.words) {
+        s.inputOpen = true;
+        return s;
+      }
+      s.turn += 1;
+      if (reply.mark) addMark(s, reply.mark, reply.label.en, reply.label);
+      apply(s, reply.effect);
+      if (reply.ack) s.ack = reply.ack;
+      if (reply.action === "rest") return toRest(s);
+      if (reply.action === "door") return toDoor(s, "human");
+      if (reply.action === "compass") {
+        s.compass = true;
+        return s;
+      }
+      return route(s, reply.effect);
+    }
+    case "words": {
+      const text = oneLine(sig.text);
+      if (!text) return prev;
+      const move = getMove(s.move);
+      s.turn += 1;
+      s.inputOpen = false;
+      const scan = scanWords(text);
+      // Words that carry danger never become a star on the wall.
+      if (scan.level === "now") {
+        s.guard = { level: "now", reason: scan.reason };
+        return toDoor(s, "now");
+      }
+      if (scan.level === "ask") {
+        s.guard = { level: "ask", reason: "ask" };
+        return show(s, "ask", keep(s.stage));
+      }
+      if (move?.words) {
+        addMark(s, move.words.slot, text);
+        apply(s, move.words.effect);
+        if (move.words.ack) s.ack = move.words.ack;
+        return route(s, move.words.effect);
+      }
+      addMark(s, "line", text);
+      return route(s, {});
+    }
+    case "skip": {
+      if (!s.move || s.move === "ask" || s.move === "rest" || s.stage === "door") return prev;
+      s.turn += 1;
+      s.inputOpen = false;
+      s.ack = { th: "ข้ามได้เสมอ", en: "Skipping is always allowed." };
+      return route(s, {});
+    }
+    case "rest":
+      s.turn += 1;
+      return toRest(s);
+    case "door":
+      s.turn += 1;
+      return toDoor(s, s.guard.level === "now" ? "now" : "human");
+    case "return": {
+      if (s.stage !== "door") return prev;
+      s.turn += 1;
+      const from = s.doorFrom;
+      s.doorFrom = null;
+      if (s.guard.level === "now") {
+        s.guard = { level: "human", reason: s.guard.reason };
+        return toRest(s);
+      }
+      if (!from || from.stage === "arrive" || !from.move) {
+        s.stage = "arrive";
+        s.move = null;
+        s.stageTurns = 0;
+        return s;
+      }
+      return show(s, from.move, from.stage);
+    }
+    case "trace": {
+      const th = messages.th.compass.outcomes[sig.outcome];
+      const en = messages.en.compass.outcomes[sig.outcome];
+      if (!th || !en) return prev;
+      s.turn += 1;
+      s.compass = false;
+      const title = oneLine(sig.title).slice(0, 80);
+      addMark(s, "trace", `${title} · ${en.btn}`, {
+        th: `${title} · ${th.btn}`,
+        en: `${title} · ${en.btn}`,
+      });
+      s.ack = { th: th.copy, en: en.copy };
+      if (sig.outcome === "need_human") {
+        s.guard = { level: "human", reason: "human" };
+        return show(s, "lane", "relate");
+      }
+      if (sig.outcome === "worse_for_me") return show(s, "tide", keep(s.stage));
+      s.clarity = up(s.clarity, 0.05);
+      s.openness = up(s.openness, 0.05);
+      return route(s, { next: "meaning" });
+    }
+    case "compass-close": {
+      if (!s.compass) return prev;
+      s.compass = false;
+      s.turn += 1;
+      return route(s, { next: "meaning" });
+    }
+    case "new-visit": {
+      const n = createAtlas();
+      n.visit = s.visit + 1;
+      n.turn = s.turn;
+      n.marks = s.marks;
+      n.openness = round(Math.max(BASE.openness, s.openness * 0.85));
+      return n;
+    }
+  }
+}
+
+const NAMED: Record<Lang, Record<SitId, string>> = {
+  th: {
+    mind: "ใจ",
+    body: "ร่างกาย",
+    sleep: "การนอน",
+    energy: "ความเหนื่อย",
+    pain: "ความเจ็บ",
+    people: "เรื่องคนรอบตัว",
+    not_yet: "",
+  },
+  en: {
+    mind: "your heart",
+    body: "your body",
+    sleep: "sleep",
+    energy: "tiredness",
+    pain: "pain",
+    people: "the people around you",
+    not_yet: "",
+  },
+};
+
+function named(sitting: SitId[], lang: Lang): string {
+  const items = sitting.filter((x) => x !== "not_yet").map((x) => NAMED[lang][x]);
+  if (!items.length)
+    return lang === "th" ? "สิ่งที่ยังไม่มีชื่อ" : "something that has no name yet";
+  const last = items[items.length - 1];
+  const head = items.slice(0, -1);
+  let list = head.length
+    ? lang === "th"
+      ? `${head.join(" ")} และ${last}`
+      : `${head.join(", ")} and ${last}`
+    : last;
+  if (sitting.includes("not_yet")) {
+    list +=
+      lang === "th" ? " และบางอย่างที่ยังไม่พร้อมบอก" : ", and something not ready to be said";
+  }
+  return list;
+}
+
+/** Luna's line for the current move, in one language. */
+export function sayFor(move: Move, s: AtlasState, lang: Lang): string {
+  return move.say[lang].replace("{named}", named(s.sitting, lang));
+}
+
+export function currentMove(s: AtlasState): Move | null {
+  return getMove(s.move);
+}
+
+const LEVELS: GuardLevel[] = ["open", "pause", "ask", "human", "now"];
+
+/** Read a stored state defensively. Anything unexpected falls back to a fresh room. */
+export function normalizeAtlas(raw: unknown): AtlasState {
+  const base = createAtlas();
+  if (!raw || typeof raw !== "object") return base;
+  const r = raw as Record<string, unknown>;
+  if (r.v !== "atlas.v1") return base;
+  const num = (x: unknown, d: number) =>
+    typeof x === "number" && Number.isFinite(x) ? round(clamp01(x)) : d;
+  const int = (x: unknown, d: number) =>
+    typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : d;
+  const marks = Array.isArray(r.marks)
+    ? (r.marks as unknown[])
+        .filter((m): m is Mark => {
+          if (!m || typeof m !== "object") return false;
+          const row = m as Mark;
+          return (
+            typeof row.id === "string" &&
+            typeof row.kind === "string" &&
+            typeof row.text === "string"
+          );
+        })
+        .map((m) => ({ ...m, text: oneLine(m.text) }))
+        .slice(-MAX_MARKS)
+    : [];
+  const g = (r.guard && typeof r.guard === "object" ? r.guard : {}) as Record<string, unknown>;
+  const level = LEVELS.includes(g.level as GuardLevel) ? (g.level as GuardLevel) : "open";
+  const move = typeof r.move === "string" && getMove(r.move) ? r.move : null;
+  let stage: Stage = isStage(r.stage) ? r.stage : "arrive";
+  if (!move) stage = "arrive";
+  const from =
+    r.doorFrom && typeof r.doorFrom === "object" ? (r.doorFrom as Record<string, unknown>) : null;
+  return {
+    ...base,
+    turn: int(r.turn, 0),
+    visit: Math.max(1, int(r.visit, 1)),
+    stage,
+    stageTurns: int(r.stageTurns, 0),
+    sinceTide: int(r.sinceTide, 0),
+    tide: isTide(r.tide) ? r.tide : "unknown",
+    heard: num(r.heard, BASE.heard),
+    clarity: num(r.clarity, BASE.clarity),
+    openness: num(r.openness, BASE.openness),
+    marks,
+    sitting: cleanSitting(r.sitting),
+    move,
+    used: Array.isArray(r.used)
+      ? (r.used as unknown[]).filter((x): x is string => typeof x === "string").slice(-60)
+      : [],
+    streak: int(r.streak, 0),
+    heavier: int(r.heavier, 0),
+    should: r.should === true,
+    guard: { level, reason: level === "open" ? null : ((g.reason as GuardReason) ?? null) },
+    afterDoor: r.afterDoor === true,
+    doorFrom:
+      from && isStage(from.stage)
+        ? {
+            stage: from.stage,
+            move: typeof from.move === "string" && getMove(from.move) ? from.move : null,
+          }
+        : null,
+    ack: null,
+    inputOpen: false,
+    compass: false,
+  };
+}
+
+export type PartnerHint = { stage: Stage; tide: Tide };
+
+export function partnerHint(raw: unknown): PartnerHint | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (!isStage(r.stage) || !isTide(r.tide) || r.stage === "arrive") return null;
+  return { stage: r.stage, tide: r.tide };
+}
+
+/** One line for the Healing Partner's system prompt: the live model obeys the sequence law too. */
+export function partnerLine(hint: PartnerHint | null): string {
+  if (!hint) return "";
+  const head = `Luna Core (the Atlas room): the person named their tide as "${hint.tide}"; stage "${hint.stage}".`;
+  if (hint.stage === "door") {
+    return `${head} The human door was opened. Keep it short and warm, point to the lines, and do not continue reflective work.`;
+  }
+  if (hint.stage === "rest")
+    return `${head} They chose rest. Keep it brief and do not open new topics.`;
+  if (hint.tide === "high" || hint.tide === "low" || hint.stage === "regulate") {
+    return `${head} This turn: attunement and grounding only (axes 1 and 4). Do not analyse thoughts, beliefs or meaning yet.`;
+  }
+  if (hint.stage === "reason") {
+    return `${head} This turn: at most one thought move (axis 2): separate what happened from what the mind guessed, or defusion. Never dispute the thought.`;
+  }
+  if (hint.stage === "meaning") {
+    return `${head} This turn: values or story (axis 5), only if they lead. No forced bright side.`;
+  }
+  return `${head} This turn: listen, reflect and validate (axes 1 and 3). At most one gentle question. Never ask for trauma details.`;
+}

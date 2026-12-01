@@ -6,7 +6,7 @@ export function MoonNav({
   current,
   overlay,
 }: {
-  current?: "home" | "secret" | "handoff" | "patron";
+  current?: "home" | "secret" | "handoff" | "patron" | "atlas";
   overlay?: boolean;
 }) {
   const { m } = useI18n();
@@ -22,6 +22,9 @@ export function MoonNav({
       <nav>
         <Link to="/" hash="partner">
           {m.nav.partner}
+        </Link>
+        <Link to="/atlas" aria-current={current === "atlas" ? "page" : undefined}>
+          Atlas
         </Link>
         <Link to="/secret" aria-current={current === "secret" ? "page" : undefined}>
           {m.nav.secret}
