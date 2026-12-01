@@ -400,7 +400,7 @@ export function AtlasMap({ view }: { view: View }) {
             <h3 className="atl-h3">
               <Tx t={bi("สำหรับผู้สร้าง", "For builders")} view={view} />
             </h3>
-            <pre className="atl-code">{`lunaCore.step(state, signal) → next state
+            <pre className="atl-code" tabIndex={0} role="region" aria-label="Luna Core · code map">{`lunaCore.step(state, signal) → next state
   src/lib/lunar/atlas/core.ts
 translate(state) → the room
   src/lib/lunar/atlas/scene.ts
@@ -413,8 +413,8 @@ partnerLine(hint) → one line for the
             <p className="atl-muted atl-small">
               <Tx
                 t={bi(
-                  "เบอร์สะมาริตันส์แห่งประเทศไทยคือ 02-113-6789 ส่วน 1413 คือสายด่วนเลิกเหล้า ประตูในบ้านนี้แก้ให้ถูกแล้ว",
-                  "The Samaritans of Thailand answer on 02-113-6789; 1413 is the alcohol quit-line. The house's door now uses the right number.",
+                  "เบอร์สะมาริตันส์แห่งประเทศไทยคือ 02-113-6789 (ทุกวัน 12:00–22:00 น.) ส่วน 1413 คือสายด่วนเลิกเหล้า ประตูในบ้านนี้แก้ให้ถูกแล้ว",
+                  "The Samaritans of Thailand answer on 02-113-6789 (daily 12:00–22:00); 1413 is the alcohol quit-line. The house's door now uses the right number.",
                 )}
                 view={view}
               />

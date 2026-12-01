@@ -74,6 +74,8 @@ Door lines come from the house i18n (`messages[lang].human.lines`): **1669**, **
 
 `1413` was labelled "Samaritans of Thailand" in `canon.ts`, `i18n.ts` (all five locales) and the Partner prompt in `sit.ts`. **1413 is Thailand's alcohol quit-line** (สายด่วนเลิกเหล้า, Mon–Fri 08:00–20:00). The Samaritans of Thailand answer on **02-113-6789** (findahelpline.com, verified listing; Samaritans' own account). All 23 occurrences are fixed. Re-verify every number before release.
 
+Re-checked 2 Dec 2569 (2026) for launch: the Samaritans line **02-113-6789 answers daily 12:00–22:00 only** (samaritansthai.com contact page), and **1323 answers 24 hours** (Department of Mental Health). The door now shows those hours in all five locales, the Partner prompt sends people to 1669 or 1323 at any hour, and `CONTINUE.md` no longer lists 1413. · ตรวจซ้ำก่อนเปิดตัว: สะมาริตันส์รับสายทุกวัน 12:00–22:00 น. เท่านั้น ส่วน 1323 รับสาย 24 ชั่วโมง ประตูจึงบอกเวลาไว้ทุกภาษา
+
 ## Invariants (tested in `atlas.test.ts`) · กติกาที่มีการทดสอบ
 
 - A mirror, not a score: the room and mirror strip show words and pictures only.

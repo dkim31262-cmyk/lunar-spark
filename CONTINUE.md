@@ -22,7 +22,7 @@ Two wings, one house:
 1. **Healing Partner** — sit with body and mind as the person names them. Not a quiz. Not a therapist.
 2. **The Secret Room** — unnamed circle, sealed local letters, HIV orientation that is never a Compass axis. The room exists. Live members do not.
 3. **Compass** — Claude’s instrument under the Partner: four explicit axes, one experiment, stop rule, skip is valid, `rest + not_yet` confirmed.
-4. **Human Care Door** — 1669 / 1323 / 1413. Separate authority.
+4. **Human Care Door** — 1669 / 1323 (24 hours) / 02-113-6789 (Samaritans of Thailand, daily 12:00–22:00). Not 1413: that is the alcohol quit-line. Separate authority.
 
 Release stays `v0.1-review`. Lineage stays `Career Experiment Room → Living Lab → Lunar Spark`.
 
@@ -36,6 +36,8 @@ Release stays `v0.1-review`. Lineage stays `Career Experiment Room → Living La
 6. `src/routes/secret.tsx` — Secret Room
 7. `ATLAS.md` — only if your repair touches Luna Core (`src/lib/lunar/atlas`, `/atlas`)
 8. Then the one file your repair actually touches
+
+Before any release, read `LAUNCH.md`: what was checked, what the host must set, what Moon decides.
 
 ## How to edit
 

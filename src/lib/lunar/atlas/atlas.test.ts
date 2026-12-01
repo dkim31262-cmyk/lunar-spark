@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createAtlas, normalizeAtlas, partnerLine, partnerHint, sayFor, step } from "./core.ts";
 import { doorLines, scanWords } from "./guard.ts";
+import { LOCALES, messages } from "../i18n.ts";
 import { AXES_INFO, getMove, MOVES } from "./moves.ts";
 import { mirror, translate } from "./scene.ts";
 import type { AtlasState, Signal } from "./types.ts";
@@ -245,6 +246,18 @@ describe("guard", () => {
       assert.ok(!titles.includes("1413"));
     }
     assert.equal(doorLines("en", "unsafe")[0].title, "191");
+  });
+
+  it("every locale says when each line answers: Samaritans 12:00–22:00, 1323 around the clock", () => {
+    for (const lang of LOCALES) {
+      const lines = messages[lang].human.lines;
+      const sam = lines.find((l) => l.title === "02-113-6789");
+      const dmh = lines.find((l) => l.title === "1323");
+      assert.ok(sam && sam.body.includes("12:00–22:00"), `${lang}: Samaritans hours`);
+      assert.ok(dmh && dmh.body.includes("24"), `${lang}: 1323 is 24 hours`);
+      assert.ok(messages[lang].partner.crisis.includes("12:00–22:00"), `${lang}: crisis line hours`);
+    }
+    assert.ok(doorLines("th", "self").some((l) => l.body.includes("12:00–22:00")));
   });
 });
 

@@ -30,9 +30,13 @@ export function Partner() {
     }
   }, []);
 
+  // Reset the status line when the language changes, never when a send finishes: the error,
+  // done and crisis lines that send() sets must stay on screen.
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   useEffect(() => {
-    if (!busy) setStatus(m.partner.idle);
-  }, [locale, m.partner.idle, busy]);
+    if (!busyRef.current) setStatus(m.partner.idle);
+  }, [locale, m.partner.idle]);
 
   useEffect(() => {
     const node = threadRef.current;

@@ -48,8 +48,8 @@ export function MoonFooter() {
   const { m } = useI18n();
   return (
     <>
-      <section className="review-foot">
-        <span>{m.footer.law}</span>
+      <section className="review-foot" aria-labelledby="review-foot-law">
+        <span id="review-foot-law">{m.footer.law}</span>
         <span>
           <button type="button" className="foot-manual" onClick={openManual}>
             {m.footer.openManual}
