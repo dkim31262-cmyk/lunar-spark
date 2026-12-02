@@ -1,3 +1,9 @@
+# Lunar Spark · preserved development lineage
+
+> Maintenance status · 2 December 2026: this React/TanStack source is retained for its experiments and history. It is not the active production source. Do not start another Spark or replace a deployed runtime based on this README alone. Obtain the current authorized handoff from the owner before implementing changes. Original Compass, Secret Room and xAI experiments remain preserved below; port them only after comparing behavior, consent and local data. No runtime, deployment or access setting is changed by this notice.
+
+## Historical README (retained for provenance)
+
 # LUNAR SPARK
 
 **This is the direct door.** Claude, ChatGPT, Gemini, and Grok enter here — to continue one universe, not to start another.
