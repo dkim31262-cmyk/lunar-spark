@@ -162,3 +162,7 @@ html[lang="ko"] h1,html[lang="ko"] h2,html[lang="ko"] h3{font-family:"Instrument
 
 
 
+.partner-consent{margin:12px 0 4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#0b141c}
+.partner-consent-body{color:#c9d3db;font:400 .9rem/1.7 Manrope,'Noto Sans Thai',sans-serif;margin:6px 0 12px;max-width:62ch}
+.partner-withdraw{background:none;border:0;color:#9aa8b4;text-decoration:underline;font:400 .82rem Manrope,'Noto Sans Thai',sans-serif;cursor:pointer;padding:6px 2px;min-height:36px}
+.partner-withdraw:focus-visible{outline:2px solid var(--gold,#c8a35c);outline-offset:3px}

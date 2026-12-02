@@ -28,3 +28,4 @@ A quiet living lab. Not a clinic. Flagship of the house: **Healing Partner** and
 - `lunar_spark_secret_letters_v0`
 - `lunar_spark_partner_v0`
 - `lunar_spark_atlas_v0` — Luna Core room (see `ATLAS.md`)
+- `lunar_spark_partner_consent_v0` — the person's yes before the Healing Partner sends words to xAI; withdrawable at any time

@@ -31,7 +31,28 @@ export type Stage = (typeof STAGES)[number];
 export const PATH = ["regulate", "relate", "reason", "meaning"] as const satisfies readonly Stage[];
 
 export type GuardLevel = "open" | "pause" | "ask" | "human" | "now";
-export type GuardReason = "self" | "body" | "unsafe" | "ask" | "loop" | "human" | "asked";
+/**
+ * Why the guard moved. ask = a direct question about self-harm; ask-body / ask-safe = a direct
+ * question about breathing or chest pain, or about someone hurting the person; other = the words
+ * were about someone else at risk.
+ */
+export type GuardReason =
+  | "self"
+  | "body"
+  | "unsafe"
+  | "ask"
+  | "ask-body"
+  | "ask-safe"
+  | "other"
+  | "loop"
+  | "human"
+  | "asked";
+
+/**
+ * A deeper layer the person chose to explore: reason (untangle a thought), meaning (what
+ * matters), or lantern (look at a hole or a shadow, inside meaning). Readiness is the tide.
+ */
+export type Intent = "reason" | "meaning" | "lantern";
 
 /** Where a move lives in the room. Every move belongs to one object. */
 export type Focus =
@@ -63,14 +84,23 @@ export type Landmark = {
 };
 
 export type Effect = {
+  /**
+   * heard, clarity and openness move only on a reply marked `report`: the person's own words
+   * about their experience, up or down. Nothing else moves them: not silence, a refusal, a
+   * correction, a skip, rest, or the number of answers.
+   */
   heard?: number;
   clarity?: number;
   openness?: number;
+  /** The person's choice of where to go: stay with company, untangle (reason) or meaning. */
+  choose?: "stay" | "reason" | "meaning";
   tide?: Tide;
   then?: string;
   next?: Stage;
   flag?: "should" | "heavier";
   guard?: "now" | "open";
+  /** Why the door opens when guard is "now". */
+  why?: GuardReason;
   still?: boolean;
   streak?: number;
   /** Start naming a hole or a shadow. */
@@ -95,6 +125,8 @@ export type Reply = {
   ack?: Bi;
   /** Offered only when this holds. */
   when?: (s: AtlasState) => boolean;
+  /** The person reports their own experience; only such replies move heard, clarity, openness. */
+  report?: boolean;
 };
 
 export type Words = {
@@ -135,7 +167,11 @@ export type AtlasState = {
   stage: Stage;
   stageTurns: number;
   sinceTide: number;
+  /** Readiness: the tide the person named in this visit. Never carried over from a past visit. */
   tide: Tide;
+  /** Intention: the deeper layer the person chose. Reason and meaning need it and a shore. */
+  intent: Intent | null;
+  /** Mirrors of what the person reported; never a score, never a condition to move on. */
   heard: number;
   clarity: number;
   openness: number;

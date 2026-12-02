@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { partnerHint, partnerLine, type PartnerHint } from "@/lib/lunar/atlas/core";
+import { scanWords, sendable } from "@/lib/lunar/atlas/guard";
 import { SIT_IDS, type SitId } from "@/lib/lunar/canon";
 import { LANG_NAME, LOCALES, messages, type Locale } from "@/lib/lunar/i18n";
 
-const CRISIS =
-  /อยากตาย|ฆ่าตัว|ไม่ย?ากอยู่แล้ว|suicide|kill myself|end my life|harm myself|want to die|死にたい|自殺|想死|自杀|不想活|죽고\s*싶|자살/i;
+/** One guard for the whole house: anything that is not "open" never leaves for xAI. */
+const atRisk = (text: string) => scanWords(text).level !== "open";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -41,17 +42,22 @@ function clean(input: unknown): Payload {
         support: String(rawC.support || "").slice(0, 24),
       }
     : null;
+  // Held-back words never reach xAI as history either, even from an older client.
   const history = Array.isArray(d.history)
-    ? d.history
-        .filter((t) => t && typeof t === "object")
+    ? sendable(
+        d.history
+          .filter((t) => t && typeof t === "object")
+          .slice(-12)
+          .map((t) => {
+            const row = t as Turn;
+            return {
+              role: row.role === "assistant" ? "assistant" : "user",
+              content: String(row.content || ""),
+            } as Turn;
+          }),
+      )
         .slice(-6)
-        .map((t) => {
-          const row = t as Turn;
-          return {
-            role: row.role === "assistant" ? "assistant" : "user",
-            content: String(row.content || "").slice(0, 280),
-          } as Turn;
-        })
+        .map((t) => ({ role: t.role, content: t.content.slice(0, 280) }))
     : [];
   if (!message) throw new Error("empty");
   return { message, sitting, compass, history, locale: asLocale(d.locale), atlas: partnerHint(d.atlas) };
@@ -61,7 +67,7 @@ export const sitWithPartner = createServerFn({ method: "POST" })
   .validator((input: unknown) => clean(input))
   .handler(async ({ data }) => {
     const copy = messages[data.locale].partner;
-    if (CRISIS.test(data.message)) {
+    if (atRisk(data.message)) {
       return {
         ok: true as const,
         crisis: true,

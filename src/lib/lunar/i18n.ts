@@ -97,6 +97,13 @@ export type Messages = {
     errorDown: string;
     errorSlow: string;
     errorQuiet: string;
+    /** Asked once, before anything is sent to the outside AI service. */
+    consentTitle: string;
+    consentBody: string;
+    consentYes: string;
+    consentNo: string;
+    consentNoStatus: string;
+    consentWithdraw: string;
     sit: Record<SitId, string>;
     seeds: { label: string; text: string }[];
     crisis: string;
@@ -345,6 +352,12 @@ const th: Messages = {
     errorDown: "คู่หูยังต่อกับระบบไม่ได้ในรอบนี้",
     errorSlow: "คู่หูตอบไม่ทันในรอบนี้ — ลองอีกครั้งได้",
     errorQuiet: "คู่หูเงียบไปชั่วคราว",
+    consentTitle: "ก่อนส่ง ขอความยินยอมหนึ่งครั้ง",
+    consentBody: "เพื่อให้คู่หูตอบ ข้อความที่คุณพิมพ์ ข้อความก่อนหน้าในบทสนทนานี้ไม่เกินหกข้อความ หัวข้อที่เลือกนั่งด้วย คำตอบเข็มทิศ (ถ้ามี) และระดับน้ำกับขั้นที่อยู่ในห้อง Atlas (ถ้ามี) จะถูกส่งไปยัง xAI (Grok) ซึ่งเป็นบริการภายนอก บ้านนี้ไม่บันทึกข้อความบนเซิร์ฟเวอร์ บทสนทนาเก็บในเบราว์เซอร์นี้ ส่วน xAI ประมวลผลตามนโยบายของ xAI อย่าใส่ชื่อจริง ชื่อยา หรือผลตรวจ ถ้าข้อความมีคำที่บอกถึงอันตราย จะไม่ถูกส่ง และประตูคนจริงจะเปิดแทน",
+    consentYes: "ยินยอม ส่งได้",
+    consentNo: "ไม่ส่ง",
+    consentNoStatus: "ยังไม่ได้ส่ง ข้อความอยู่ในเครื่องนี้ ไม่มีอะไรออกไปข้างนอก",
+    consentWithdraw: "ถอนความยินยอม",
     sit: {
       mind: "ใจ",
       body: "ร่างกาย",
@@ -738,6 +751,12 @@ const en: Messages = {
     errorDown: "The partner could not connect this round",
     errorSlow: "The partner was slow this round — you can try again",
     errorQuiet: "The partner went quiet for a moment",
+    consentTitle: "Before sending, one consent",
+    consentBody: "So the partner can answer, the text you type, up to six earlier messages from this conversation, the topics you chose to sit with, your Compass answers (if any) and the tide and current step of the Atlas room (if any) are sent to xAI (Grok), an outside service. This house does not record messages on its server; the conversation stays in this browser. xAI processes them under xAI's own policy. Don't include real names, medicine names or test results. If a message carries words of danger, it is not sent, and the human door opens instead.",
+    consentYes: "I agree, send it",
+    consentNo: "Don't send",
+    consentNoStatus: "Not sent. Your message stays on this device; nothing went out.",
+    consentWithdraw: "Withdraw consent",
     sit: {
       mind: "Heart",
       body: "Body",
@@ -1129,6 +1148,12 @@ const ja: Messages = {
     errorDown: "今はパートナーにつながりませんでした",
     errorSlow: "今は返事が間に合いませんでした — もう一度どうぞ",
     errorQuiet: "パートナーが少し黙りました",
+    consentTitle: "送る前に、一度だけ同意を",
+    consentBody: "パートナーが答えるために、入力した文、この会話の直前の最大六つのメッセージ、一緒に座ると選んだ話題、コンパスの回答（あれば）、Atlas の部屋の潮と今の段階（あれば）が、外部サービスの xAI（Grok）に送られます。この家はサーバーにメッセージを記録しません。会話はこのブラウザに残ります。xAI は xAI 自身の方針で処理します。本名、薬の名前、検査結果は書かないでください。危険を示す言葉があるときは送られず、代わりに人の扉が開きます。",
+    consentYes: "同意して送る",
+    consentNo: "送らない",
+    consentNoStatus: "送っていません。メッセージはこの端末に残り、外には何も出ていません。",
+    consentWithdraw: "同意を取り消す",
     sit: {
       mind: "心",
       body: "体",
@@ -1520,6 +1545,12 @@ const zh: Messages = {
     errorDown: "这一轮同伴连不上",
     errorSlow: "这一轮同伴来不及答 — 可以再试",
     errorQuiet: "同伴暂时安静了",
+    consentTitle: "发送前，请同意一次",
+    consentBody: "为了让同伴回应，你输入的文字、本次对话中之前最多六条消息、你选择一起面对的话题、罗盘的回答（如有）以及 Atlas 房间的潮位和当前阶段（如有）会发送给外部服务 xAI（Grok）。这个家不会在服务器上记录消息，对话保存在这个浏览器里。xAI 按照 xAI 自己的政策处理。请不要写真实姓名、药名或检查结果。如果消息含有表示危险的词语，就不会发送，而是打开人的门。",
+    consentYes: "同意并发送",
+    consentNo: "不发送",
+    consentNoStatus: "没有发送。消息留在这台设备上，没有任何内容外传。",
+    consentWithdraw: "撤回同意",
     sit: {
       mind: "心",
       body: "身体",
@@ -1911,6 +1942,12 @@ const ko: Messages = {
     errorDown: "이번 라운드에는 동반자가 연결되지 않았습니다",
     errorSlow: "이번 라운드에는 답이 늦었습니다 — 다시 시도해도 됩니다",
     errorQuiet: "동반자가 잠시 조용해졌습니다",
+    consentTitle: "보내기 전에, 한 번의 동의",
+    consentBody: "동반자가 답할 수 있도록, 입력한 글, 이 대화의 이전 메시지 최대 여섯 개, 함께 앉기로 고른 주제, 나침반 답변(있다면), Atlas 방의 물때와 지금 단계(있다면)가 외부 서비스인 xAI(Grok)로 전송됩니다. 이 집은 서버에 메시지를 기록하지 않으며, 대화는 이 브라우저에 남습니다. xAI는 xAI 자체 정책에 따라 처리합니다. 실명, 약 이름, 검사 결과는 적지 마세요. 위험을 나타내는 말이 있으면 전송되지 않고, 대신 사람의 문이 열립니다.",
+    consentYes: "동의하고 보내기",
+    consentNo: "보내지 않기",
+    consentNoStatus: "보내지 않았습니다. 메시지는 이 기기에 남아 있고, 밖으로 나간 것은 없습니다.",
+    consentWithdraw: "동의 철회",
     sit: {
       mind: "마음",
       body: "몸",

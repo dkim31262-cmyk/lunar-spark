@@ -3,13 +3,25 @@ import { useI18n } from "@/components/lunar/Locale";
 import { SIT_IDS, type SitId } from "@/lib/lunar/canon";
 import { normalizeCompass, type CompassState } from "@/lib/lunar/core";
 import { ATLAS_KEY, partnerHint } from "@/lib/lunar/atlas/core";
+import { scanWords, sendable } from "@/lib/lunar/atlas/guard";
 import { sitWithPartner } from "@/lib/lunar/sit";
-import { load, PARTNER_KEY, STATE_KEY, save } from "@/lib/lunar/storage";
+import {
+  load,
+  PARTNER_CONSENT_KEY,
+  PARTNER_KEY,
+  remove,
+  STATE_KEY,
+  save,
+} from "@/lib/lunar/storage";
 
-type Turn = { role: "user" | "assistant"; content: string };
+/** `local`: held back by the guard. It stays on this device and is never sent as history. */
+type Turn = { role: "user" | "assistant"; content: string; local?: boolean };
 
-const CRISIS =
-  /อยากตาย|ฆ่าตัว|ไม่ย?ากอยู่แล้ว|suicide|kill myself|end my life|harm myself|want to die|死にたい|自殺|死にましょう|想死|自杀|不想活|죽고\s*싶|자살/i;
+/**
+ * One guard for the whole house: the Atlas's scanWords. Danger, a direct-question case, or
+ * someone else at risk never leaves this device; the human door answers instead.
+ */
+const atRisk = (text: string) => scanWords(text).level !== "open";
 
 export function Partner() {
   const { locale, m } = useI18n();
@@ -18,6 +30,8 @@ export function Partner() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(m.partner.idle);
+  const [consent, setConsent] = useState(false);
+  const [askConsent, setAskConsent] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -25,6 +39,7 @@ export function Partner() {
     if (Array.isArray(stored.sitting)) {
       setSitting(stored.sitting.filter((id) => (SIT_IDS as readonly string[]).includes(id)) as SitId[]);
     }
+    setConsent(load<string>(PARTNER_CONSENT_KEY, "") === "yes");
     if (Array.isArray(stored.turns)) {
       setTurns(stored.turns.filter((t) => t && (t.role === "user" || t.role === "assistant")).slice(-12));
     }
@@ -62,11 +77,11 @@ export function Partner() {
   async function send() {
     const message = draft.trim().slice(0, 280);
     if (!message || busy) return;
-    if (CRISIS.test(message)) {
+    if (atRisk(message)) {
       const next: Turn[] = [
         ...turns,
-        { role: "user", content: message },
-        { role: "assistant", content: m.partner.crisis },
+        { role: "user", content: message, local: true },
+        { role: "assistant", content: m.partner.crisis, local: true },
       ];
       setTurns(next);
       persist(sitting, next);
@@ -78,9 +93,15 @@ export function Partner() {
       });
       return;
     }
+    if (!consent) {
+      setAskConsent(true);
+      return;
+    }
     setBusy(true);
     setStatus(m.partner.sending);
-    const history = turns.slice(-6);
+    const history = sendable(turns)
+      .slice(-6)
+      .map(({ role, content }) => ({ role, content }));
     let compass: CompassState | null = null;
     try {
       compass = normalizeCompass(load(STATE_KEY, {}));
@@ -103,7 +124,10 @@ export function Partner() {
         persist(sitting, nextTurns);
         return;
       }
-      const done = [...nextTurns, { role: "assistant" as const, content: res.text }];
+      // If the server's guard held the message back, it stays on this device from now on.
+      const done: Turn[] = res.crisis
+        ? [...turns, { role: "user", content: message, local: true }, { role: "assistant", content: res.text, local: true }]
+        : [...nextTurns, { role: "assistant", content: res.text }];
       setTurns(done);
       persist(sitting, done);
       setStatus(res.crisis ? m.partner.crisisStatus : m.partner.done);
@@ -223,6 +247,39 @@ export function Partner() {
               onChange={(e) => setDraft(e.target.value)}
               placeholder={m.partner.placeholder}
             />
+            {askConsent ? (
+              <div className="partner-consent" role="group" aria-labelledby="partner-consent-title">
+                <p className="whisper-label" id="partner-consent-title">
+                  {m.partner.consentTitle}
+                </p>
+                <p className="partner-consent-body">{m.partner.consentBody}</p>
+                <div className="compass-actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      save(PARTNER_CONSENT_KEY, "yes");
+                      setConsent(true);
+                      setAskConsent(false);
+                      // send() reads consent from state; the next tick sees the yes.
+                      setTimeout(() => document.getElementById("partner-send")?.click(), 0);
+                    }}
+                  >
+                    {m.partner.consentYes}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setAskConsent(false);
+                      setStatus(m.partner.consentNoStatus);
+                    }}
+                  >
+                    {m.partner.consentNo}
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <div className="compass-actions partner-send-row">
               <button
                 id="partner-send"
@@ -235,6 +292,18 @@ export function Partner() {
               <span className="compass-status" role="status" aria-live="polite">
                 {status}
               </span>
+              {consent ? (
+                <button
+                  type="button"
+                  className="partner-withdraw"
+                  onClick={() => {
+                    remove(PARTNER_CONSENT_KEY);
+                    setConsent(false);
+                  }}
+                >
+                  {m.partner.consentWithdraw}
+                </button>
+              ) : null}
             </div>
           </form>
         </div>

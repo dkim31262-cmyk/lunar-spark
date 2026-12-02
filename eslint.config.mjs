@@ -10,6 +10,8 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
+      "standalone/dist/**",
+      ".atlas-standalone/**",
       ".output/**",
       ".vercel/**",
       ".nitro/**",

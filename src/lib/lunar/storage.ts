@@ -33,4 +33,16 @@ export function save(key: string, value: unknown): boolean {
   }
 }
 
-export { STATE_KEY, TRACE_KEY, LETTER_KEY, GATE_KEY, PARTNER_KEY, LOCALE_KEY };
+export function remove(key: string): boolean {
+  try {
+    localStorage.removeItem(key);
+    return localStorage.getItem(key) === null;
+  } catch {
+    return false;
+  }
+}
+
+/** The Healing Partner sends text to xAI only after the person says yes here. */
+const PARTNER_CONSENT_KEY = "lunar_spark_partner_consent_v0";
+
+export { STATE_KEY, TRACE_KEY, LETTER_KEY, GATE_KEY, PARTNER_KEY, LOCALE_KEY, PARTNER_CONSENT_KEY };

@@ -423,17 +423,16 @@ partnerLine(hint) → one line for the
         </div>
         <div className="atl-credits" role="group" aria-labelledby="atl-credits-title">
           <h3 className="atl-h3" id="atl-credits-title">
-            <Tx t={bi("ผู้จัดทำ", "Credits")} view={view} />
+            <Tx t={bi("ผู้จัดทำ · Lunar Mind Atlas", "Creative credits · Lunar Mind Atlas")} view={view} />
           </h3>
           <p className="atl-credits-line">
             จัดทำโดย Dr. BlueGray (นพ. นครินทร์ คงเจาะ, ว.66343) × พี่ซาน
           </p>
           <ul className="atl-credits-roles">
             {CREDITS.map((c) => (
-              <li key={c.who.en}>
-                <b>
-                  <Tx t={c.who} view={view} inline />
-                </b>{" "}
+              <li key={c.who}>
+                <b>{c.who}</b> · <i>{c.title}</i>
+                <br />
                 <Tx t={c.role} view={view} inline />
               </li>
             ))}
@@ -447,27 +446,30 @@ partnerLine(hint) → one line for the
   );
 }
 
-/** Who made what, by role (Moon's credit rule: maker line first, then each hand by its part). */
-const CREDITS: { who: Bi; role: Bi }[] = [
+/** Who made what, by role (Moon's credit rule: the maker line first, then each hand by its part). */
+const CREDITS: { who: string; title: string; role: Bi }[] = [
   {
-    who: bi("มุน · Dr. BlueGray", "Moon · Dr. BlueGray"),
+    who: "Dr. BlueGray",
+    title: "Original Creator & Creative Director",
     role: bi(
-      "แนวคิด เจตนา หลักหลุมและเงา และคำตัดสินสุดท้าย",
-      "concept, intent, the principle of holes and shadows, and the final say",
+      "ต้นกำเนิดแนวคิด ปรัชญา ทิศทาง และอำนาจตัดสินใจสุดท้าย",
+      "origin of the concept, the philosophy and the direction, and the final decision",
     ),
   },
   {
-    who: bi("พี่ซาน · Claude (Anthropic)", "P'San · Claude (Anthropic)"),
+    who: "พี่ซาน · Claude (Anthropic)",
+    title: "Lead System Architect & Developer",
     role: bi(
-      "ออกแบบและพัฒนา Luna Core ห้อง ตะเกียง และเครื่องมือ Compass",
-      "designed and built Luna Core, the room, the lantern and the Compass instrument",
+      "สถาปัตยกรรม Luna Core การออกแบบห้อง และการพัฒนากลไก",
+      "the Luna Core architecture, the room's design, and building the mechanics",
     ),
   },
   {
-    who: bi("ภาคิน · ChatGPT", "Pakin · ChatGPT"),
+    who: "ภาคิณ · Pakin (ChatGPT)",
+    title: "Independent Reviewer & Co-designer",
     role: bi(
-      "ตรวจกลไกและส่งต่องาน 2 ธ.ค. 2569 (ประตูความพร้อม การแก้คำ) พร้อม Creative Roadmap",
-      "reviewed the mechanics and handed over on 2 Dec 2026 (the readiness gate, corrections), with the Creative Roadmap",
+      "ตรวจสอบกลไก วิพากษ์แนวคิด ออกแบบร่วมด้านความปลอดภัย และส่งต่องาน",
+      "reviews the mechanics, critiques the ideas, co-designs safety, and hands the work over",
     ),
   },
 ];

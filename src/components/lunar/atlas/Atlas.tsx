@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SIT_IDS, type SitId } from "@/lib/lunar/canon";
 import { messages } from "@/lib/lunar/i18n";
-import { load, save } from "@/lib/lunar/storage";
+import { load, remove, save } from "@/lib/lunar/storage";
 import { ATLAS_KEY, createAtlas, normalizeAtlas, sayFor, step } from "@/lib/lunar/atlas/core";
-import { doorLines, doorNote } from "@/lib/lunar/atlas/guard";
+import { doorLines, doorNote, isAsk } from "@/lib/lunar/atlas/guard";
 import { getMove, LANTERN } from "@/lib/lunar/atlas/moves";
 import { mirror, translate } from "@/lib/lunar/atlas/scene";
 import {
@@ -19,14 +19,23 @@ import { Room } from "./Room";
 import { plain, UI, type View } from "./copy";
 import { Tx } from "./Tx";
 
-export type AtlasStore = { load: () => unknown; save: (s: AtlasState) => void };
+/** Where the room is kept. save and clear report whether the browser really kept the change. */
+export type AtlasStore = {
+  load: () => unknown;
+  save: (s: AtlasState) => boolean | void;
+  clear?: () => boolean;
+};
 
 const LOCAL: AtlasStore = {
   load: () => load<unknown>(ATLAS_KEY, null),
-  save: (s) => {
-    save(ATLAS_KEY, s);
-  },
+  save: (s) => save(ATLAS_KEY, s),
+  clear: () => remove(ATLAS_KEY),
 };
+
+type NoteKind = "saved" | "failed" | "cleared" | "clearFailed" | "imported" | "importBad";
+/** Notes that stay a moment even when the next save succeeds. */
+const STICKY: NoteKind[] = ["cleared", "imported", "importBad"];
+const EXPORT_FORMAT = "lunar-mind-atlas/1";
 
 const TIDE_ORDER: Tide[] = ["high", "shore", "low", "unknown"];
 
@@ -89,6 +98,14 @@ export function Atlas({
   const [draft, setDraft] = useState("");
   const [picked, setPicked] = useState<Mark | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [note, setNote] = useState<{ kind: NoteKind; at: number } | null>(null);
+  const [pendingImport, setPendingImport] = useState<AtlasState | null>(null);
+  const [outside, setOutside] = useState<{ files: string[]; scripts: string[] }>({
+    files: [],
+    scripts: [],
+  });
+  const skipSave = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -100,11 +117,80 @@ export function Atlas({
     setReady(true);
   }, [store]);
 
+  // The privacy line names what this page really loads from other sites, read from the page.
+  useEffect(() => {
+    const host = (url: string) => {
+      try {
+        const h = new URL(url, location.href).host;
+        return h === location.host ? "" : h;
+      } catch {
+        return "";
+      }
+    };
+    const hosts = (sel: string, attr: "src" | "href") =>
+      [...new Set([...document.querySelectorAll(sel)].map((n) => host(n.getAttribute(attr) ?? "")))]
+        .filter(Boolean)
+        .sort();
+    const scripts = hosts("script[src]", "src");
+    const files = [...new Set([...hosts("link[rel=stylesheet][href]", "href"), ...scripts])].sort();
+    setOutside({ files, scripts });
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
-    store.save(state);
     onStateRef.current?.(state);
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    const ok = store.save(state) !== false;
+    const now = Date.now();
+    setNote((n) =>
+      !ok
+        ? { kind: "failed", at: now }
+        : n && STICKY.includes(n.kind) && now - n.at < 6000
+          ? n
+          : { kind: "saved", at: now },
+    );
   }, [state, ready, store]);
+
+  function exportRoom() {
+    const data = JSON.stringify(
+      { format: EXPORT_FORMAT, exported: new Date().toISOString(), atlas: state },
+      null,
+      2,
+    );
+    const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lunar-mind-atlas-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function readImport(file: File) {
+    let raw: unknown = null;
+    if (file.size <= 1_000_000) {
+      try {
+        raw = JSON.parse(await file.text());
+      } catch {
+        raw = null;
+      }
+    }
+    const inner =
+      raw && typeof raw === "object" && "atlas" in raw ? (raw as { atlas: unknown }).atlas : raw;
+    const real =
+      !!inner && typeof inner === "object" && (inner as { v?: unknown }).v === "atlas.v1";
+    if (!real) {
+      setPendingImport(null);
+      setNote({ kind: "importBad", at: Date.now() });
+      return;
+    }
+    // The imported room starts at the arrival: its tide and choices are asked again, now.
+    setPendingImport({ ...normalizeAtlas(inner), stage: "arrive", move: null, stageTurns: 0 });
+  }
 
   useEffect(() => {
     setDraft("");
@@ -125,8 +211,8 @@ export function Atlas({
   const move = getMove(state.move);
   const roomLabel = `${plain(UI.roomAria, view)}: ${LAYERS.map((l) => plain(words[l], view)).join(", ")}`;
   const atDoor = state.stage === "door";
-  const canSkip = !!move && !atDoor && move.id !== "ask" && move.id !== "rest";
-  const canLantern = !!move && !atDoor && move.id !== "ask" && !LANTERN.has(move.id);
+  const canSkip = !!move && !atDoor && !isAsk(move.id) && move.id !== "rest";
+  const canLantern = !!move && !atDoor && !isAsk(move.id) && !LANTERN.has(move.id);
 
   function lines() {
     const th = doorLines("th", state.guard.reason);
@@ -449,6 +535,119 @@ export function Atlas({
                 </button>
               </div>
             ) : null}
+            <div className="atl-data">
+              <p className="atl-save" role="status" aria-live="polite">
+                {note ? (
+                  <Tx
+                    t={
+                      note.kind === "saved"
+                        ? UI.saved
+                        : note.kind === "failed"
+                          ? UI.saveFailed
+                          : note.kind === "cleared"
+                            ? UI.cleared
+                            : note.kind === "clearFailed"
+                              ? UI.clearFailed
+                              : note.kind === "imported"
+                                ? UI.imported
+                                : UI.importBad
+                    }
+                    view={view}
+                    inline
+                  />
+                ) : null}
+              </p>
+              <p className="atl-privacy">
+                <Tx t={UI.privacy} view={view} inline />
+                {outside.files.length ? (
+                  <>
+                    {" "}
+                    <Tx
+                      t={{
+                        th: UI.loads.th.replace("{hosts}", outside.files.join(", ")),
+                        en: UI.loads.en.replace("{hosts}", outside.files.join(", ")),
+                      }}
+                      view={view}
+                      inline
+                    />
+                  </>
+                ) : null}
+                {outside.scripts.length ? (
+                  <>
+                    {" "}
+                    <Tx
+                      t={{
+                        th: UI.scripts.th.replace("{hosts}", outside.scripts.join(", ")),
+                        en: UI.scripts.en.replace("{hosts}", outside.scripts.join(", ")),
+                      }}
+                      view={view}
+                      inline
+                    />
+                  </>
+                ) : null}
+              </p>
+              {pendingImport ? (
+                <div className="atl-reset">
+                  <span>
+                    <Tx
+                      t={{
+                        th: UI.importAsk.th
+                          .replace("{marks}", String(pendingImport.marks.length))
+                          .replace("{places}", String(pendingImport.landmarks.length)),
+                        en: UI.importAsk.en
+                          .replace("{marks}", String(pendingImport.marks.length))
+                          .replace("{places}", String(pendingImport.landmarks.length)),
+                      }}
+                      view={view}
+                      inline
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    className="atl-text-btn"
+                    onClick={() => {
+                      setTide(null);
+                      setSitting([]);
+                      setState(pendingImport);
+                      setPendingImport(null);
+                      setNote({ kind: "imported", at: Date.now() });
+                    }}
+                  >
+                    <Tx t={UI.importYes} view={view} inline />
+                  </button>
+                  <button
+                    type="button"
+                    className="atl-text-btn"
+                    onClick={() => setPendingImport(null)}
+                  >
+                    <Tx t={UI.importNo} view={view} inline />
+                  </button>
+                </div>
+              ) : null}
+              <div className="atl-reset">
+                <button type="button" className="atl-text-btn" onClick={exportRoom}>
+                  <Tx t={UI.exportBtn} view={view} inline />
+                </button>
+                <button
+                  type="button"
+                  className="atl-text-btn"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Tx t={UI.importBtn} view={view} inline />
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void readImport(f);
+                  }}
+                />
+              </div>
+            </div>
             <div className="atl-reset">
               {confirmReset ? (
                 <>
@@ -462,7 +661,10 @@ export function Atlas({
                       setConfirmReset(false);
                       setTide(null);
                       setSitting([]);
+                      const ok = store.clear ? store.clear() : store.save(createAtlas()) !== false;
+                      skipSave.current = ok;
                       setState(createAtlas());
+                      setNote({ kind: ok ? "cleared" : "clearFailed", at: Date.now() });
                     }}
                   >
                     <Tx t={UI.resetYes} view={view} inline />

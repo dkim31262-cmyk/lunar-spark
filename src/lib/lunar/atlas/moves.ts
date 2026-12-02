@@ -110,10 +110,10 @@ export const MOVES: Move[] = [
       "Today you're sitting with {named}. It sounds heavy enough to want someone beside you. Is that right?",
     ),
     replies: [
-      chip("yes", "ใช่ ตรงนั้นเลย", "Yes, that's it", { effect: { heard: 0.35 } }),
+      chip("yes", "ใช่ ตรงนั้นเลย", "Yes, that's it", { report: true, effect: { heard: 0.35 } }),
       chip("not-quite", "ไม่ใช่ทั้งหมด", "Not quite", { effect: { then: "correct" } }),
       chip("not-yet", "ยังไม่อยากพูด", "I'd rather not say yet", {
-        effect: { heard: 0.1, then: "pace" },
+        effect: { then: "pace" },
       }),
     ],
     never: bi(
@@ -169,13 +169,13 @@ export const MOVES: Move[] = [
       "It makes sense that you feel what you feel. You are not too much. If I have any part of it wrong, tell me.",
     ),
     replies: [
-      chip("thanks", "ขอบคุณ", "Thank you", { effect: { heard: 0.3 } }),
+      chip("thanks", "ขอบคุณ", "Thank you", { effect: {} }),
       chip("not-quite", "ยังไม่ตรง", "Not quite", { effect: { then: "correct" } }),
       chip("should", "แต่ฉันน่าจะรับมือได้ดีกว่านี้", "But I should cope better", {
-        effect: { heard: 0.15, flag: "should", next: "reason" },
+        effect: { flag: "should", then: "crossroads" },
       }),
       chip("quiet", "ขอเงียบสักพัก", "I need a quiet moment", {
-        effect: { heard: 0.1 },
+        effect: {},
         action: "rest",
       }),
     ],
@@ -199,9 +199,9 @@ export const MOVES: Move[] = [
       "We don't need a way out right now. I'll sit here with you first.",
     ),
     replies: [
-      chip("sit", "นั่งด้วยกันก่อน", "Sit with me", { effect: { heard: 0.25, openness: 0.05 } }),
+      chip("sit", "นั่งด้วยกันก่อน", "Sit with me", { effect: {} }),
       chip("untangle", "อยากลองคลี่ดู", "I'd like to untangle it", {
-        effect: { heard: 0.1, next: "reason" },
+        effect: { choose: "reason" },
       }),
     ],
     never: bi("ความเงียบไม่ใช่บทสนทนาที่ล้มเหลว", "Silence is not a failed conversation."),
@@ -225,14 +225,14 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("headline", "บอกแค่หัวข้อ", "Just the headline", { input: true }),
-      chip("more", "เล่าต่อ", "Say more", { effect: { heard: 0.15 } }),
+      chip("more", "เล่าต่อ", "Say more", { effect: {} }),
       chip("stop", "หยุดตรงนี้", "Stop here", { action: "rest" }),
     ],
     words: {
       slot: "line",
       prompt: bi("หัวข้อเดียว ไม่ต้องมีรายละเอียด", "One headline. No details needed."),
       placeholder: bi("เช่น เรื่องที่บ้าน", "e.g. things at home"),
-      effect: { heard: 0.2, openness: 0.05 },
+      effect: {},
       ack: bi("หัวข้อนี้พอแล้ว ไม่ต้องมีรายละเอียด", "The headline is enough. No details needed."),
     },
     never: bi(
@@ -256,9 +256,9 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("write", "เขียนแทนส่วนนั้น", "Write for that part", { input: true }),
-      chip("unknown", "ยังไม่รู้", "I don't know yet", { effect: { heard: 0.1 } }),
+      chip("unknown", "ยังไม่รู้", "I don't know yet", { effect: {} }),
       chip("leave", "ไม่อยากแตะ", "I'd rather not touch this", {
-        effect: { heard: 0.1 },
+        effect: {},
         ack: bi(
           "ไม่แตะก็ได้ ส่วนนั้นมีเหตุผลของมัน",
           "We won't touch it. That part has its reasons.",
@@ -269,7 +269,7 @@ export const MOVES: Move[] = [
       slot: "part",
       prompt: bi("หนึ่งประโยคจากส่วนนั้น", "One sentence from that part"),
       placeholder: bi("เช่น ถ้าไม่หวังก็ไม่ผิดหวัง", "e.g. if I don't hope, I can't be let down"),
-      effect: { heard: 0.2, openness: 0.05 },
+      effect: {},
       ack: bi(
         "ขอบคุณส่วนนั้นที่ดูแลคุณมานาน",
         "Thank you to that part for looking after you for so long.",
@@ -484,13 +484,13 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("write", "เขียนสิ่งที่เกิดขึ้น", "Write what happened", { input: true }),
-      chip("not-ready", "ยังไม่พร้อมคลี่", "Not ready to untangle", { effect: { then: "stay" } }),
+      chip("not-ready", "ยังไม่พร้อมคลี่", "Not ready to untangle", { effect: { choose: "stay", then: "stay" } }),
     ],
     words: {
       slot: "fact",
       prompt: bi("สิ่งที่เกิดขึ้นจริง หนึ่งบรรทัด", "What happened, in one line"),
       placeholder: bi("เช่น หัวหน้ายังไม่ตอบข้อความ", "e.g. my manager hasn't replied"),
-      effect: { clarity: 0.2, then: "guess" },
+      effect: { then: "guess" },
     },
     never: bi(
       "ไม่เถียงกับความคิด ไม่บอกว่ามันไร้เหตุผล แค่วางไว้ข้างเรื่องจริง",
@@ -513,13 +513,13 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("write", "เขียนสิ่งที่ใจเดา", "Write the guess", { input: true }),
-      chip("none", "ใจไม่ได้เดาอะไร", "It didn't guess anything", { effect: { clarity: 0.1 } }),
+      chip("none", "ใจไม่ได้เดาอะไร", "It didn't guess anything", { effect: {} }),
     ],
     words: {
       slot: "guess",
       prompt: bi("สิ่งที่ใจเดา หนึ่งบรรทัด", "The guess, in one line"),
       placeholder: bi("เช่น เขาคงไม่พอใจงานเรา", "e.g. they must be unhappy with my work"),
-      effect: { clarity: 0.2, then: "defuse" },
+      effect: { then: "defuse" },
       ack: bi(
         "ตอนนี้เรื่องจริงกับสิ่งที่เดาอยู่คนละถาดแล้ว",
         "Now what happened and what was guessed sit in separate trays.",
@@ -545,10 +545,19 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("lighter", "เบาลงนิดหนึ่ง", "A little lighter", {
-        effect: { clarity: 0.2, openness: 0.05 },
+        report: true,
+        effect: { clarity: 0.2 },
+      }),
+      chip("muddled", "ยังงงอยู่", "Still muddled", {
+        report: true,
+        effect: { clarity: -0.15, then: "crossroads" },
+        ack: bi(
+          "งงก็บอกได้ ห้องจะไม่แกล้งว่าชัด เลือกทางต่อเองได้เลย",
+          "Muddled is fine to say. The room won't pretend it's clear. You choose where next.",
+        ),
       }),
       chip("same", "เท่าเดิม", "The same", {
-        effect: { clarity: 0.1, then: "control" },
+        effect: { then: "control" },
         ack: bi("เท่าเดิมก็เป็นข้อมูล ไม่ใช่ความล้มเหลว", "The same is information, not failure."),
       }),
       chip("heavier", "หนักขึ้น", "Heavier", {
@@ -580,7 +589,7 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("write", "ลองเขียนใหม่", "Rewrite it", { input: true }),
-      chip("not-yet", "ยังนึกไม่ออก", "I can't find it yet", { effect: { clarity: 0.05 } }),
+      chip("not-yet", "ยังนึกไม่ออก", "I can't find it yet", { effect: {} }),
     ],
     words: {
       slot: "line",
@@ -589,7 +598,7 @@ export const MOVES: Move[] = [
         "เช่น ฉันอยากทำงานให้ดีเพราะใส่ใจทีม",
         "e.g. I want to do this well because I care about my team",
       ),
-      effect: { clarity: 0.2, openness: 0.1 },
+      effect: {},
     },
     never: bi(
       "ไม่ตัดสินว่ามาตรฐานของเขาผิด แค่ดูว่าเป็นไม้บรรทัดของใคร",
@@ -612,7 +621,7 @@ export const MOVES: Move[] = [
     replies: [
       chip("write", "เขียนส่วนนั้น", "Write that part", { input: true }),
       chip("nothing", "ตอนนี้ไม่มีเลย", "Nothing right now", {
-        effect: { clarity: 0.1, openness: 0.05, next: "meaning" },
+        effect: { then: "crossroads" },
         ack: bi(
           "งั้นเรื่องนี้เป็นสิ่งที่ต้องแบก ไม่ใช่สิ่งที่ต้องแก้ แบกไว้วันนี้ก็พอแล้ว",
           "Then this one is for carrying, not fixing. Carrying it today is enough.",
@@ -623,7 +632,7 @@ export const MOVES: Move[] = [
       slot: "line",
       prompt: bi("ส่วนที่อยู่ในมือ หนึ่งบรรทัด", "The part in your hands, one line"),
       placeholder: bi("เช่น ถามเขาตรงๆ หนึ่งคำถาม", "e.g. ask them one direct question"),
-      effect: { clarity: 0.25 },
+      effect: {},
     },
     never: bi(
       "ไม่โยนให้เขาแก้ทุกอย่างคนเดียว",
@@ -646,10 +655,10 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("compass", "เปิด Compass", "Open Compass", {
-        effect: { clarity: 0.1 },
+        effect: {},
         action: "compass",
       }),
-      chip("later", "ไม่ใช่ตอนนี้", "Not now", { effect: { next: "meaning" } }),
+      chip("later", "ไม่ใช่ตอนนี้", "Not now", { effect: { then: "crossroads" } }),
     ],
     never: bi(
       "ก้าวต้องเล็ก ย้อนได้ และมีกติกาหยุด ไม่ใช่ใบสั่ง",
@@ -673,37 +682,42 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("people", "คนที่รัก", "People I love", {
-        effect: { openness: 0.25 },
+        effect: {},
         mark: "value",
         ack: VALUE_ACK,
       }),
       chip("fair", "ความยุติธรรม", "Fairness", {
-        effect: { openness: 0.25 },
+        effect: {},
         mark: "value",
         ack: VALUE_ACK,
       }),
       chip("free", "อิสระ", "Freedom", {
-        effect: { openness: 0.25 },
+        effect: {},
         mark: "value",
         ack: VALUE_ACK,
       }),
       chip("make", "การได้สร้างอะไรสักอย่าง", "Making things", {
-        effect: { openness: 0.25 },
+        effect: {},
         mark: "value",
         ack: VALUE_ACK,
       }),
       chip("peace", "ความสงบ", "Peace", {
-        effect: { openness: 0.25 },
+        effect: {},
         mark: "value",
         ack: VALUE_ACK,
       }),
       chip("own", "คำของฉันเอง", "My own word", { input: true }),
+      chip("not-ready", "ยังไม่พร้อมคุยเรื่องนี้", "Not ready for this yet", {
+        report: true,
+        effect: { openness: -0.1, choose: "stay", then: "stay" },
+        ack: bi("ไม่ต้องพร้อมก็ได้ กลับมาอยู่ด้วยกันก่อน", "You don't have to be ready. Back to keeping company."),
+      }),
     ],
     words: {
       slot: "value",
       prompt: bi("สิ่งที่คุณให้ค่า", "What you care about"),
       placeholder: bi("เช่น ความซื่อตรง", "e.g. honesty"),
-      effect: { openness: 0.25 },
+      effect: {},
       ack: VALUE_ACK,
     },
     never: bi(
@@ -727,14 +741,14 @@ export const MOVES: Move[] = [
     replies: [
       chip("write", "ตั้งชื่อ", "Name it", { input: true }),
       chip("not-ready", "ยังไม่อยากตั้งชื่อ", "Not ready to name it", {
-        effect: { openness: 0.05 },
+        effect: {},
       }),
     ],
     words: {
       slot: "knot",
       prompt: bi("ชื่อของมัน", "Its name"),
       placeholder: bi("เช่น เจ้าเสียงเร่ง", "e.g. the Hurry Voice"),
-      effect: { openness: 0.15, heard: 0.05 },
+      effect: {},
       ack: bi(
         "ปมที่มีชื่อกลายเป็นรอยทองบนผนัง ไม่ได้หายไป แต่ไม่ใช่ตัวคุณ",
         "A named knot becomes a gold seam on the wall. It doesn't vanish, but it isn't you.",
@@ -763,7 +777,7 @@ export const MOVES: Move[] = [
       slot: "chapter",
       prompt: bi("ชื่อบท", "Chapter title"),
       placeholder: bi("เช่น บทที่ยังเดินอยู่", "e.g. the chapter still walking"),
-      effect: { openness: 0.15 },
+      effect: {},
     },
     never: bi(
       "ไม่เร่งให้เติบโต การเติบโตสังเกตได้ แต่สั่งไม่ได้",
@@ -797,7 +811,7 @@ export const MOVES: Move[] = [
       slot: "light",
       prompt: bi("แสงเล็กๆ ของวันนี้", "Today's small light"),
       placeholder: bi("เช่น ชาอุ่นตอนบ่าย", "e.g. warm tea in the afternoon"),
-      effect: { openness: 0.2, next: "rest" },
+      effect: { next: "rest" },
     },
     never: bi(
       "ไม่บังคับให้ขอบคุณหรือมองโลกแง่บวก 'ไม่เจอ' ก็เป็นคำตอบ",
@@ -807,6 +821,68 @@ export const MOVES: Move[] = [
   },
 
   // ── Axis 6 · Guard · boundaries and escalation ──────────────────────────
+  {
+    id: "ask-body",
+    axis: 6,
+    layer: "guard",
+    stage: "door",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ถามตรงๆ เรื่องร่างกาย", "Ask directly about the body"),
+    say: bi(
+      "ขอถามตรงๆ เพราะร่างกายสำคัญ ตอนนี้ร่างกายหายใจลำบาก หรือเจ็บแน่นหน้าอกอยู่จริงไหม",
+      "I'll ask directly, because your body matters: right now, is your body really struggling to breathe, or is there chest pain?",
+    ),
+    replies: [
+      chip("yes", "ใช่", "Yes", { effect: { guard: "now", why: "body" } }),
+      chip("unsure", "ไม่แน่ใจ", "I'm not sure", { effect: { guard: "now", why: "body" } }),
+      chip("no", "ไม่ใช่ แค่รู้สึกแบบนั้น", "No, it only feels that way", {
+        effect: { guard: "open", then: "stay" },
+        ack: bi(
+          "ขอบคุณที่ตอบ ถ้าร่างกายเปลี่ยน โทร 1669 ได้ทันที",
+          "Thank you for answering. If your body changes, you can call 1669 at once.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่ประเมินอาการทางกาย ไม่บอกว่าเป็นแค่ความเครียด",
+      "Never assess a physical symptom, never say it is only stress.",
+    ),
+    basis: "Chest pain and breathlessness are treated as medical until shown otherwise (emergency triage)",
+  },
+  {
+    id: "ask-safe",
+    axis: 6,
+    layer: "guard",
+    stage: "door",
+    focus: "door",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ถามตรงๆ เรื่องความปลอดภัย", "Ask directly about safety"),
+    say: bi(
+      "ขอถามตรงๆ เพราะความปลอดภัยของคุณสำคัญ ตอนนี้มีใครกำลังทำร้าย ข่มขู่ หรือทำให้คุณไม่ปลอดภัยไหม",
+      "I'll ask directly, because your safety matters: is someone hurting you, threatening you, or making you unsafe right now?",
+    ),
+    replies: [
+      chip("yes", "ใช่", "Yes", { effect: { guard: "now", why: "unsafe" } }),
+      chip("unsure", "ไม่แน่ใจ", "I'm not sure", { effect: { guard: "now", why: "unsafe" } }),
+      chip("no", "ไม่ใช่", "No", {
+        effect: { guard: "open", then: "stay" },
+        ack: bi(
+          "ขอบคุณที่ตอบ ความเจ็บทางใจก็นับ ประตูคนจริงยังอยู่ตรงนี้เสมอ",
+          "Thank you for answering. Hurt to the heart counts too. The human door stays right here.",
+        ),
+      }),
+    ],
+    never: bi(
+      "ไม่ถามรายละเอียดเหตุการณ์ ไม่ให้เผชิญหน้าผู้ทำร้าย ไม่สัญญาว่าจะเก็บเป็นความลับ",
+      "Never ask for details of what happened, never advise confronting the person, never promise secrecy.",
+    ),
+    basis: "Ask about safety directly and point to protection first (WHO, intimate partner violence response)",
+  },
   {
     id: "ask",
     axis: 6,
@@ -904,6 +980,32 @@ export const MOVES: Move[] = [
       "Never loop the same tool when it isn't helping.",
     ),
     basis: "Stepped care: self-help has limits (NICE CG123, 2011)",
+  },
+  {
+    id: "crossroads",
+    axis: 1,
+    layer: "heart",
+    stage: "relate",
+    focus: "window",
+    priority: 9,
+    anyTide: true,
+    auto: () => false,
+    name: bi("ทางแยก ให้คุณเลือก", "A crossroads you choose"),
+    say: bi(
+      "ตอนนี้อยากไปทางไหน อยู่ด้วยกันตรงนี้ต่อก็ได้ ลองคลี่ความคิดก็ได้ หรือคุยถึงสิ่งที่สำคัญกับคุณก็ได้ ไม่มีทางไหนดีกว่ากัน",
+      "Where would you like to go now? We can stay together here, untangle a thought, or talk about what matters to you. No road is better than another.",
+    ),
+    replies: [
+      chip("stay", "อยู่ด้วยกันตรงนี้ต่อ", "Stay together here", { effect: { choose: "stay" } }),
+      chip("untangle", "ลองคลี่ความคิด", "Untangle a thought", { effect: { choose: "reason" } }),
+      chip("meaning", "คุยถึงสิ่งที่สำคัญ", "What matters to me", { effect: { choose: "meaning" } }),
+      chip("rest", "พักก่อน", "Rest for now", { effect: {}, action: "rest" }),
+    ],
+    never: bi(
+      "ไม่เลือกแทน ไม่ชี้ว่าทางไหนดีกว่า ไม่ใช้จำนวนคำตอบบอกว่าพร้อมแล้ว",
+      "Never choose for the person, never hint that one road is better, never use the number of answers as readiness.",
+    ),
+    basis: "Person-centred direction: the person leads (Rogers 1951); shared decision-making",
   },
   {
     id: "lane",
@@ -1008,13 +1110,13 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("walk", "เดินลงไปเอง และขึ้นมาได้", "I walk in, and I can climb out", {
-        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+        effect: { sign: true, then: "gives-takes" },
       }),
       chip("fall", "ตกลงไป ขึ้นยาก", "I fall in, it's hard to get out", {
-        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+        effect: { sign: true, then: "gives-takes" },
       }),
       chip("both", "บางทีก็ทั้งสองแบบ", "Sometimes both", {
-        effect: { sign: true, clarity: 0.05, then: "gives-takes" },
+        effect: { sign: true, then: "gives-takes" },
       }),
     ],
     never: bi("ไม่ตัดสินว่าการหลบเป็นความอ่อนแอ", "Never call retreat a weakness."),
@@ -1035,10 +1137,10 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("guards", "กันได้เยอะ เอาไปน้อย", "It guards a lot and takes little", {
-        effect: { sign: true, clarity: 0.05, then: "hole-verdict" },
+        effect: { sign: true, then: "hole-verdict" },
       }),
       chip("takes", "กันได้นิดเดียว แต่เอาไปเยอะ", "It guards a little and takes a lot", {
-        effect: { sign: true, clarity: 0.05, then: "hole-verdict" },
+        effect: { sign: true, then: "hole-verdict" },
       }),
       chip("unclear", "ยังบอกไม่ได้", "I can't tell yet", {
         effect: { sign: true, then: "hole-verdict" },
@@ -1062,21 +1164,21 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("shelter", "ที่หลบภัย", "A shelter", {
-        effect: { verdict: "shelter", openness: 0.1 },
+        effect: { verdict: "shelter" },
         ack: bi(
           "งั้นมันคือที่หลบภัยของคุณ มีบันไดให้ขึ้นมาได้เสมอ Luna จะไม่ถมมัน",
           "Then it's your shelter, with a ladder to climb out whenever you want. Luna won't fill it.",
         ),
       }),
       chip("close", "หลุมที่ควรค่อยๆ ปิด", "A hole to close, slowly", {
-        effect: { verdict: "close", openness: 0.1, then: "close-help" },
+        effect: { verdict: "close", then: "close-help" },
         ack: bi(
           "รู้แล้วก็พอสำหรับวันนี้ ห้องทำรั้วกับตะเกียงไว้ที่ขอบ แต่ไม่ปิดแทนคุณ",
           "Knowing is enough for today. The room puts a rail and a lantern at its edge, and won't close it for you.",
         ),
       }),
       chip("not-yet", "ยังไม่รู้ ส่องไว้ก่อน", "Not yet. Leave it lit", {
-        effect: { verdict: "unknown", openness: 0.05 },
+        effect: { verdict: "unknown" },
         ack: bi(
           "ตะเกียงจะส่องไว้ตรงนั้น ไม่ต้องรีบรู้",
           "The lantern stays lit there. No need to know yet.",
@@ -1130,13 +1232,13 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("cools", "ให้ร่ม ได้พัก", "It shades me, I can rest", {
-        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+        effect: { sign: true, then: "cast-by" },
       }),
       chip("blocks", "บังแสงที่ฉันต้องการ", "It blocks light I need", {
-        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+        effect: { sign: true, then: "cast-by" },
       }),
       chip("both", "บางทีก็ทั้งสองแบบ", "Sometimes both", {
-        effect: { sign: true, clarity: 0.05, then: "cast-by" },
+        effect: { sign: true, then: "cast-by" },
       }),
     ],
     never: bi("ไม่ไล่เงา และไม่บอกว่าเงาคือสิ่งไม่ดี", "Never chase a shadow away or call it bad."),
@@ -1190,21 +1292,21 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("shade", "ร่มเงาให้พัก", "Shade to rest in", {
-        effect: { verdict: "shade", openness: 0.1 },
+        effect: { verdict: "shade" },
         ack: bi(
           "งั้นมันคือร่มเงาของคุณ เข้าไปพักได้ Luna จะไม่ไล่มัน",
           "Then it's your shade. Rest in it; Luna won't chase it away.",
         ),
       }),
       chip("step-out", "เงาที่อยากก้าวออกมา", "A shadow to step out of", {
-        effect: { verdict: "step-out", openness: 0.1 },
+        effect: { verdict: "step-out" },
         ack: bi(
           "เงายังอยู่ตรงนั้น แต่มีทางเดินที่มีแสงให้ก้าวออกมาเมื่อพร้อม",
           "The shadow stays where it is, and a lit path is there for when you're ready to step out.",
         ),
       }),
       chip("not-yet", "ยังไม่รู้ ส่องไว้ก่อน", "Not yet. Leave it lit", {
-        effect: { verdict: "unknown", openness: 0.05 },
+        effect: { verdict: "unknown" },
         ack: bi(
           "ตะเกียงจะส่องไว้ตรงนั้น ไม่ต้องรีบรู้",
           "The lantern stays lit there. No need to know yet.",

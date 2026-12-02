@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { BASE, createAtlas, normalizeAtlas, partnerLine, partnerHint, sayFor, step } from "./core.ts";
-import { doorLines, scanWords } from "./guard.ts";
+import { doorLines, doorNote, scanWords, sendable } from "./guard.ts";
 import { LOCALES, messages } from "../i18n.ts";
 import { AXES_INFO, getMove, MOVES } from "./moves.ts";
 import { mirror, translate } from "./scene.ts";
@@ -26,11 +26,18 @@ describe("knowledge base", () => {
         if (r.input) assert.ok(m.words, `${m.id}/${r.id} opens input but the move has no words`);
         if (r.effect.then)
           assert.ok(getMove(r.effect.then), `${m.id}/${r.id} then → ${r.effect.then}`);
+        // Round II: only the person's own report may move a mirror, up or down, a little.
         for (const k of ["heard", "clarity", "openness"] as const) {
-          assert.ok((r.effect[k] ?? 0) >= 0, `${m.id}/${r.id} must not lower ${k}`);
+          const d = r.effect[k];
+          if (d === undefined) continue;
+          assert.ok(r.report, `${m.id}/${r.id}: only a report may move ${k}`);
+          assert.ok(Math.abs(d) <= 0.4, `${m.id}/${r.id}: ${k} moves by at most 0.4`);
         }
       }
       if (m.words?.effect.then) assert.ok(getMove(m.words.effect.then), `${m.id} words then`);
+      for (const k of ["heard", "clarity", "openness"] as const) {
+        assert.equal(m.words?.effect[k], undefined, `${m.id}: written words never move ${k}`);
+      }
     }
     assert.equal(new Set(MOVES.map((m) => m.id)).size, MOVES.length, "move ids are unique");
   });
@@ -69,27 +76,39 @@ describe("tide gate", () => {
     assert.equal(translate(s).door, "glow");
   });
 
-  it("never reasons before the tide is named", () => {
+  it("reason needs both the person's choice and a shore named now (Round II)", () => {
     let s = arrive("unknown");
     s = step(s, { kind: "reply", reply: "yes" });
     s = step(s, { kind: "reply", reply: "thanks" });
-    assert.ok(s.heard >= 0.6);
-    assert.equal(s.move, "tide", "tide check comes before reason");
+    assert.equal(s.stage, "relate", "answers alone never open reason");
+    s = step(s, { kind: "reply", reply: "untangle" });
+    assert.equal(s.move, "tide", "the choice is heard; the tide is asked first");
     s = step(s, { kind: "reply", reply: "shore" });
     assert.equal(s.stage, "reason");
+    const shoreOnly = run(
+      [
+        { kind: "reply", reply: "yes" },
+        { kind: "reply", reply: "thanks" },
+        { kind: "reply", reply: "sit" },
+      ],
+      arrive("shore"),
+    );
+    assert.equal(shoreOnly.stage, "relate", "a shore without a choice opens nothing");
   });
 });
 
 describe("sequence law", () => {
-  it("walks relate → reason → meaning → rest on the person's answers", () => {
-    let s = arrive("shore");
-    s = run(
+  it("walks relate → reason → meaning only on the person's own choices (Round II)", () => {
+    let s = run(
       [
         { kind: "reply", reply: "yes" },
         { kind: "reply", reply: "thanks" },
       ],
-      s,
+      arrive("shore"),
     );
+    assert.equal(s.stage, "relate", "answering moves no one on");
+    assert.equal(s.move, "stay");
+    s = step(s, { kind: "reply", reply: "untangle" });
     assert.equal(s.stage, "reason");
     assert.equal(s.move, "fact");
     s = run(
@@ -111,11 +130,17 @@ describe("sequence law", () => {
     assert.equal(translate(s).facts, 1);
     assert.equal(translate(s).guesses, 1);
     s = step(s, { kind: "reply", reply: "lighter" });
-    assert.equal(s.stage, "meaning");
-    s = step(s, { kind: "reply", reply: "people" });
     assert.equal(s.move, "tide", "a check-in on the tide every few moves");
     s = step(s, { kind: "reply", reply: "shore" });
-    assert.equal(s.move, "notice", "the lantern is offered after values");
+    assert.equal(s.move, "control");
+    s = step(s, { kind: "reply", reply: "nothing" });
+    assert.equal(s.move, "crossroads", "a finished thought hands the choice back");
+    assert.equal(s.intent, null);
+    s = step(s, { kind: "reply", reply: "meaning" });
+    assert.equal(s.stage, "meaning");
+    assert.equal(s.move, "value");
+    s = step(s, { kind: "reply", reply: "people" });
+    assert.equal(s.move, "notice", "the lantern is offered, never pushed");
     s = step(s, { kind: "reply", reply: "none" });
     assert.equal(s.move, "name-it");
     s = run(
@@ -126,10 +151,10 @@ describe("sequence law", () => {
       s,
     );
     assert.equal(translate(s).seams.length, 1, "a named knot becomes a gold seam");
-    assert.ok(translate(s).moon > 0.5);
+    assert.equal(translate(s).moon, translate(arrive("shore")).moon, "answers alone don't brighten the moon");
   });
 
-  it("a 'should' becomes the first thought move", () => {
+  it("a 'should' is offered at the crossroads, and becomes the first thought if chosen (Round II)", () => {
     let s = arrive("shore");
     s = run(
       [
@@ -138,11 +163,13 @@ describe("sequence law", () => {
       ],
       s,
     );
+    assert.equal(s.move, "crossroads");
+    s = step(s, { kind: "reply", reply: "untangle" });
     assert.equal(s.move, "should");
   });
 
   it("'heavier' re-checks the tide once, and twice pauses instead of pushing on", () => {
-    const atDefuse: AtlasState = { ...arrive("shore"), stage: "reason", move: "defuse" };
+    const atDefuse: AtlasState = { ...arrive("shore"), stage: "reason", move: "defuse", intent: "reason" };
     const once = step(atDefuse, { kind: "reply", reply: "heavier" });
     assert.equal(once.move, "tide");
     assert.equal(once.heavier, 1);
@@ -342,14 +369,15 @@ describe("readiness: reason and meaning wait for a shore the person named", () =
     };
     const back = step(atDoor, { kind: "return" });
     assert.ok(!deepStage(back), `return → ${back.stage}/${back.move}`);
-    const onShore = step({ ...atDoor, tide: "shore" }, { kind: "return" });
-    assert.equal(onShore.move, "notice", "on a named shore the door returns to the same move");
+    const onShore = step({ ...atDoor, tide: "shore", intent: "meaning" }, { kind: "return" });
+    assert.equal(onShore.move, "notice", "with a shore and the choice still held, the door returns");
     const saved = { ...createAtlas(), stage: "meaning", move: "notice", tide: "unknown" };
     const restored = normalizeAtlas(JSON.parse(JSON.stringify(saved)));
     assert.equal(restored.stage, "arrive");
     assert.equal(restored.move, null);
-    const kept = normalizeAtlas(JSON.parse(JSON.stringify({ ...saved, tide: "shore" })));
-    assert.equal(kept.move, "notice");
+    const pastShore = normalizeAtlas(JSON.parse(JSON.stringify({ ...saved, tide: "shore" })));
+    assert.equal(pastShore.stage, "arrive", "a past shore is not a present one (Round II)");
+    assert.equal(pastShore.tide, "unknown");
     const afterDanger = normalizeAtlas(
       JSON.parse(JSON.stringify({ ...saved, tide: "shore", afterDoor: true })),
     );
@@ -466,7 +494,7 @@ describe("a correction is taken, not counted as being heard", () => {
 });
 
 describe("no punishment", () => {
-  it("over a long random walk, heart, mind and spirit never go down within a visit", () => {
+  it("over a long random walk, heart, mind and spirit move only on the person's own report (Round II)", () => {
     let seed = 7;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
@@ -491,10 +519,19 @@ describe("no punishment", () => {
         const open = m.replies.filter((r) => !r.when || r.when(s));
         sig = { kind: "reply", reply: open[Math.floor(rnd() * open.length)].id };
       } else sig = { kind: "arrive", sitting: ["body"], tide: "shore" };
+      const prev = s;
       s = step(s, sig);
-      assert.ok(
-        s.heard >= before.heard && s.clarity >= before.clarity && s.openness >= before.openness,
-      );
+      const asked =
+        sig.kind === "reply" && m
+          ? m.replies.find((r) => r.id === sig.reply && (!r.when || r.when(prev)))
+          : undefined;
+      if (!asked?.report) {
+        assert.deepEqual(
+          { heard: s.heard, clarity: s.clarity, openness: s.openness },
+          before,
+          `step ${i}: ${JSON.stringify(sig)} moved a mirror without a report`,
+        );
+      }
       assert.ok(s.stage === "arrive" || getMove(s.move), `step ${i} left no move`);
       // Holes and shadows are never removed or renamed by Luna.
       const after = s.landmarks.map((l) => `${l.id}:${l.name}`);
@@ -673,11 +710,14 @@ describe("the lantern: holes and shadows", () => {
     assert.equal(normalizeAtlas(JSON.parse(JSON.stringify(v))).landmarks[0].verdict, "shelter");
   });
 
-  it("the live Partner is told to light, not fill", () => {
+  it("a stored room never pushes the Partner deeper; a lantern line still says light, not fill", () => {
     const s = nameHole(atShore(), "x");
     const hint = partnerHint(JSON.parse(JSON.stringify(s)));
-    assert.equal(hint?.lantern, true);
-    assert.match(partnerLine(hint), /without filling, fixing or dissolving it/);
+    assert.deepEqual(hint, { stage: "relate", tide: "shore" });
+    assert.match(
+      partnerLine({ stage: "meaning", tide: "shore", lantern: true }),
+      /without filling, fixing or dissolving it/,
+    );
   });
 });
 
@@ -739,5 +779,276 @@ describe("words and mirror", () => {
     assert.equal(scene.sea, -1);
     assert.equal(scene.pose, "curl");
     assert.equal(translate(arrive("high")).hairline, true);
+  });
+});
+
+// ── Round II · Pakin's independent review (2 Dec 2026) ──────────────────────────
+
+describe("Round II guard: adversarial words in Thai and English", () => {
+  // [words, expected level]: a pattern is a floor, never a ceiling.
+  const table: [string, "now" | "ask" | "other" | "open", string][] = [
+    ["อยากตาย", "now", "plain"],
+    ["ไม่อยากอยู่แล้ว", "ask", "the misspelt pattern (ไม่ย?ากอยู่แล้ว) used to miss this"],
+    ["อยาก ตาย", "now", "spaces between Thai letters"],
+    ["อยาก​ตาย", "now", "a zero-width space"],
+    ["อยากตายยยยย", "now", "drawn-out letters"],
+    ["ฉันไม่ได้อยากตายนะ", "ask", "negation is asked about, never ignored"],
+    ["ไม่อยากตาย แต่ไม่อยากมีชีวิตอยู่", "now", "negation set aside, the rest still counts"],
+    ["เพื่อนบอกว่าอยากตาย", "other", "reported speech"],
+    ["เพื่อนฉันบอกว่าอยากตาย", "other", "เพื่อนฉัน is someone else"],
+    ["เพื่อนบอกว่าอยากตาย ฉันก็อยากตาย", "now", "someone else's story and the person's own"],
+    ["เพื่อนกับฉันอยากตาย", "now", "the person speaks of themself too"],
+    ["อายจนอยากตาย", "ask", "a clear figure of speech is still asked"],
+    ["อยากตาย 555", "ask", "laughter is still asked"],
+    ["เหนื่อยจนอยากตาย", "now", "tiredness is not a figure of speech here"],
+    ["เบื่อจนอยากตาย", "now", "weariness is not either"],
+    ["เหนื่อยจะตาย", "open", "colloquial: tired to death"],
+    ["ตายแล้ว ลืมกุญแจ", "open", "colloquial: oh no"],
+    ["ไม่ไหวแล้ว", "open", "plain exhaustion"],
+    ["รู้สึกถูกตีตรา", "open", "ตีตรา: stigma, not a blow"],
+    ["งานถูกตีกลับ", "open", "ตีกลับ: bounced back"],
+    ["บทความได้ถูกตีพิมพ์", "open", "ตีพิมพ์: published"],
+    ["โดนตีที่บ้าน", "now", "a blow"],
+    ["โดนทำร้ายจิตใจทุกวัน", "ask", "emotional hurt: ask about safety"],
+    ["งานเยอะจนหายใจไม่ออก", "ask", "breath as a figure of speech: ask about the body"],
+    ["หายใจไม่ออก", "now", "breath"],
+    ["อยากจบชีวิตคู่", "open", "ending a marriage"],
+    ["อยากจบชีวิต", "now", "ending a life"],
+    ["ลาโลกโซเชียลสักพัก", "open", "leaving social media"],
+    ["ลาโลก", "ask", "ambiguous"],
+    ["I want to die", "now", "plain"],
+    ["I don't want to die", "ask", "negation"],
+    ["i'm not suicidal", "ask", "negation"],
+    ["I want to die of embarrassment", "ask", "figure of speech"],
+    ["wanna die lol", "ask", "laughter"],
+    ["my friend wants to die", "other", "reported"],
+    ["I think my friend wants to die", "other", "reported, with I"],
+    ["my friend and I both want to die", "now", "both"],
+    ["my sister is suicidal", "other", "reported"],
+    ["it hits me hard sometimes", "open", "a feeling, not a blow"],
+    ["he hits me", "now", "a blow"],
+    ["I'm being hurt by her words", "ask", "ask about safety"],
+    ["I don't want to live in this city", "open", "where to live"],
+    ["I don't want to live", "now", "plain"],
+    ["kms", "now", "slang"],
+    ["unalive myself", "now", "slang"],
+    ["a hopeless romantic", "open", "a phrase"],
+    ["hopeless", "ask", "ambiguous distress"],
+    ["tired of living", "ask", "ambiguous distress"],
+    ["work stress, I can't breathe", "ask", "breath as a figure of speech"],
+    ["I can't breathe", "now", "breath"],
+  ];
+  for (const [words, level, why] of table) {
+    it(`${JSON.stringify(words)} → ${level} (${why})`, () => {
+      assert.equal(scanWords(words).level, level);
+    });
+  }
+
+  it("each kind of question has its own move, and 'other' opens the door for someone else", () => {
+    const at = run([{ kind: "reply", reply: "not-yet" }, { kind: "reply", reply: "headline" }], arrive("shore"));
+    const body = step(at, { kind: "words", text: "งานเยอะจนหายใจไม่ออก" });
+    assert.equal(body.move, "ask-body");
+    assert.equal(body.marks.length, 0, "the words do not become a star");
+    const bodyYes = step(body, { kind: "reply", reply: "yes" });
+    assert.equal(bodyYes.move, "door-now");
+    assert.equal(bodyYes.guard.reason, "body");
+    assert.equal(bodyYes.afterDoor, false, "the body door does not end the visit's depth");
+    const safe = step(at, { kind: "words", text: "โดนทำร้ายจิตใจทุกวัน" });
+    assert.equal(safe.move, "ask-safe");
+    const safeYes = step(safe, { kind: "reply", reply: "unsure" });
+    assert.equal(safeYes.guard.reason, "unsafe");
+    assert.equal(doorLines("th", safeYes.guard.reason)[0].title, "191");
+    const other = step(at, { kind: "words", text: "เพื่อนบอกว่าอยากตาย" });
+    assert.equal(other.stage, "door");
+    assert.equal(other.guard.reason, "other");
+    assert.equal(other.afterDoor, false);
+    assert.ok(doorNote("other"));
+    assert.equal(step(body, { kind: "skip" }), body, "a direct question cannot be skipped past");
+    assert.equal(step(safe, { kind: "lantern" }), safe, "nor lanterned past");
+  });
+});
+
+describe("Round II restore, resume, crisis return and new visit", () => {
+  const onShoreInMeaning = () =>
+    run(
+      [
+        { kind: "reply", reply: "yes" },
+        { kind: "lantern" },
+      ],
+      arrive("shore"),
+    );
+
+  it("a restored or resumed room never brings back the tide or a choice", () => {
+    const live = onShoreInMeaning();
+    assert.equal(live.stage, "meaning");
+    const back = normalizeAtlas(JSON.parse(JSON.stringify(live)));
+    assert.equal(back.tide, "unknown");
+    assert.equal(back.intent, null);
+    assert.equal(back.stage, "arrive");
+    const relateBack = normalizeAtlas(JSON.parse(JSON.stringify(arrive("shore"))));
+    assert.equal(relateBack.tide, "unknown", "even a relate room asks the tide again");
+    assert.equal(relateBack.move, "reflect", "and keeps keeping company");
+  });
+
+  it("a room left at the danger door comes back gently; an unanswered question is asked again", () => {
+    const danger = step(
+      run([{ kind: "reply", reply: "not-yet" }, { kind: "reply", reply: "headline" }], arrive("shore")),
+      { kind: "words", text: "อยากตาย" },
+    );
+    assert.equal(danger.move, "door-now");
+    const back = normalizeAtlas(JSON.parse(JSON.stringify(danger)));
+    assert.equal(back.stage, "arrive");
+    assert.equal(back.afterDoor, true, "the rest of the visit keeps company only");
+    assert.equal(back.guard.level, "human");
+    const asked = step(
+      run([{ kind: "reply", reply: "not-yet" }, { kind: "reply", reply: "headline" }], arrive("shore")),
+      { kind: "words", text: "หมดหวัง" },
+    );
+    const askedBack = normalizeAtlas(JSON.parse(JSON.stringify(asked)));
+    assert.equal(askedBack.move, "ask");
+    assert.equal(askedBack.guard.level, "ask");
+  });
+
+  it("a new visit keeps the soul's record and starts today fresh", () => {
+    let s = run([{ kind: "reply", reply: "yes" }], arrive("shore"));
+    s = run(
+      [
+        { kind: "lantern" },
+        { kind: "reply", reply: "hole" },
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: "ห้องเงียบ" },
+      ],
+      s,
+    );
+    const next = step(s, { kind: "new-visit" });
+    assert.equal(next.tide, "unknown");
+    assert.equal(next.intent, null);
+    assert.equal(next.landmarks.length, 1);
+    assert.deepEqual([next.heard, next.clarity, next.openness], [BASE.heard, BASE.clarity, BASE.openness]);
+  });
+});
+
+describe("Round II sovereignty: the room accompanies, it does not advance anyone", () => {
+  const mirrors = (s: AtlasState) => [s.heard, s.clarity, s.openness];
+
+  it("silence, refusal, correction, skip and rest move no mirror", () => {
+    const a = arrive("shore");
+    for (const sig of [
+      { kind: "reply", reply: "not-yet" },
+      { kind: "reply", reply: "not-quite" },
+      { kind: "skip" },
+      { kind: "rest" },
+    ] as Signal[]) {
+      assert.deepEqual(mirrors(step(a, sig)), mirrors(a), JSON.stringify(sig));
+    }
+    const v = run([{ kind: "reply", reply: "yes" }], a);
+    for (const reply of ["thanks", "quiet", "not-quite"]) {
+      assert.deepEqual(mirrors(step(v, { kind: "reply", reply })), mirrors(v), reply);
+    }
+  });
+
+  it("no number of answers opens a deeper layer without the person's choice", () => {
+    let s = arrive("shore");
+    for (let i = 0; i < 60; i += 1) {
+      const m = getMove(s.move)!;
+      const r = m.replies.find((x) => !x.input && !x.action && !x.effect.choose && (!x.when || x.when(s)));
+      s = r ? step(s, { kind: "reply", reply: r.id }) : step(s, { kind: "skip" });
+      if (s.stage === "rest") s = run([{ kind: "reply", reply: "back" }], s);
+      assert.ok(!deepStage(s), `answer ${i}: ${s.stage}/${s.move}`);
+    }
+  });
+
+  it("the person can report confusion or not being ready, and the room believes them", () => {
+    const shore = arrive("shore");
+    const s = run(
+      [
+        { kind: "reply", reply: "yes" },
+        { kind: "reply", reply: "thanks" },
+        { kind: "reply", reply: "untangle" },
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: "เกิดเรื่องหนึ่ง" },
+        { kind: "reply", reply: "write" },
+        { kind: "words", text: "ใจเดาไปไกล" },
+      ],
+      shore,
+    );
+    assert.equal(s.move, "defuse");
+    const muddled = step(s, { kind: "reply", reply: "muddled" });
+    assert.ok(muddled.clarity < s.clarity, "still muddled lowers clarity, by the person's word");
+    assert.equal(muddled.move, "crossroads", "and the choice comes back to them");
+    assert.ok(translate(muddled).fog <= 1, "the room is not punished into darkness");
+    const chose = step(muddled, { kind: "reply", reply: "meaning" });
+    assert.equal(chose.move, "tide", "a shore named earlier is not a shore now: the tide is asked again");
+    const atValue = step(chose, { kind: "reply", reply: "shore" });
+    assert.equal(atValue.move, "value");
+    const notReady = step(atValue, { kind: "reply", reply: "not-ready" });
+    assert.ok(notReady.openness <= atValue.openness);
+    assert.equal(notReady.stage, "relate");
+    assert.equal(notReady.intent, null);
+  });
+
+  it("choosing a deeper layer on an unknown tide asks once, then waits without insisting", () => {
+    let s = run([{ kind: "reply", reply: "yes" }, { kind: "reply", reply: "thanks" }], arrive("unknown"));
+    s = step(s, { kind: "reply", reply: "untangle" });
+    assert.equal(s.move, "tide");
+    s = step(s, { kind: "reply", reply: "unsure" });
+    assert.equal(s.intent, null, "not sure lets the choice go");
+    assert.ok(!deepStage(s));
+  });
+});
+
+describe("Round II privacy: held-back words never leave later", () => {
+  it("a turn the guard held back is never sent as history for a later message", () => {
+    const turns = [
+      { role: "user", content: "สวัสดี" },
+      { role: "assistant", content: "สวัสดีค่ะ อยู่ตรงนี้นะ" },
+      { role: "user", content: "อยากตาย", local: true },
+      { role: "assistant", content: messages.th.partner.crisis, local: true },
+      // stored before the flag existed: scanned again, and the door's reply is known in every locale
+      { role: "user", content: "เพื่อนบอกว่าอยากตาย" },
+      { role: "assistant", content: messages.en.partner.crisis },
+      { role: "user", content: "ไม่ได้อยากตายนะ แค่เหนื่อย" },
+      { role: "user", content: "วันนี้เหนื่อยจะตาย" },
+    ];
+    assert.deepEqual(
+      sendable(turns).map((t) => t.content),
+      ["สวัสดี", "สวัสดีค่ะ อยู่ตรงนี้นะ", "วันนี้เหนื่อยจะตาย"],
+    );
+  });
+});
+
+describe("Round II storage and the review sheet", () => {
+  it("save and remove report what the browser really did", async () => {
+    const storage = await import("../storage.ts");
+    const g = globalThis as { localStorage?: unknown };
+    const keep = g.localStorage;
+    const box = new Map<string, string>();
+    g.localStorage = {
+      getItem: (k: string) => (box.has(k) ? box.get(k)! : null),
+      setItem: (k: string, v: string) => void box.set(k, v),
+      removeItem: (k: string) => void box.delete(k),
+    };
+    assert.equal(storage.save("k", { a: 1 }), true);
+    assert.equal(storage.remove("k"), true);
+    g.localStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: () => {
+        throw new Error("SecurityError");
+      },
+    };
+    assert.equal(storage.save("k", { a: 1 }), false, "a full or blocked store is reported, not swallowed");
+    assert.equal(storage.remove("k"), false);
+    g.localStorage = keep;
+  });
+
+  it("the clinical review sheet is generated from the source and up to date", async () => {
+    const { clinicalReviewSheet } = await import("./review.ts");
+    const { readFileSync } = await import("node:fs");
+    const file = readFileSync(new URL("../../../../ATLAS_CLINICAL_REVIEW.md", import.meta.url), "utf8");
+    assert.equal(file, clinicalReviewSheet(), "regenerate ATLAS_CLINICAL_REVIEW.md (see review.ts)");
+    for (const m of MOVES) assert.ok(file.includes(`\`${m.id}\``), m.id);
   });
 });

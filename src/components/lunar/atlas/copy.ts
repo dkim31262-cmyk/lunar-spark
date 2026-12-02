@@ -75,8 +75,47 @@ export const UI = {
   roomAria: bi("ห้องจำลองที่สะท้อนสี่ชั้นของใจ", "A model room that mirrors four layers"),
   view: { th: bi("ไทย", "ไทย"), en: bi("EN", "EN"), both: bi("ไทย + EN", "TH + EN") },
   viewLabel: bi("ภาษาที่แสดง", "Display language"),
-  reset: bi("ล้างห้องนี้", "Clear this room"),
-  resetAsk: bi("ล้างทุกรอยบนแผนที่ในเครื่องนี้?", "Clear every mark on this device?"),
-  resetYes: bi("ล้าง", "Clear"),
+  reset: bi("ลบห้องนี้ออกจากเครื่อง", "Delete this room from this device"),
+  resetAsk: bi(
+    "ลบทุกรอย หลุม และเงาในเครื่องนี้? ย้อนกลับไม่ได้ ถ้าอยากเก็บไว้ ส่งออกก่อนได้",
+    "Delete every mark, hole and shadow on this device? This can't be undone. Export first if you want to keep them.",
+  ),
+  resetYes: bi("ลบ", "Delete"),
   resetNo: bi("เก็บไว้", "Keep"),
+  saved: bi("บันทึกในเบราว์เซอร์นี้แล้ว", "Saved in this browser"),
+  saveFailed: bi(
+    "บันทึกไม่สำเร็จ เบราว์เซอร์ไม่ยอมให้เก็บ (โหมดส่วนตัว พื้นที่เต็ม หรือปิดการเก็บข้อมูล) ถ้าปิดหน้านี้ รอยวันนี้จะหาย ส่งออกเก็บไว้ได้",
+    "Not saved. This browser won't store it (private mode, full storage, or storage turned off). If you close this page, today's marks will be gone. You can export them.",
+  ),
+  cleared: bi("ลบห้องนี้ออกจากเครื่องแล้ว", "This room has been deleted from this device."),
+  clearFailed: bi(
+    "ลบจากเครื่องไม่สำเร็จ เบราว์เซอร์ไม่ยอมให้แก้ที่เก็บข้อมูล",
+    "Could not delete from this device: the browser would not change its storage.",
+  ),
+  privacy: bi(
+    "คำที่คุณเขียนในห้องนี้เก็บในเบราว์เซอร์นี้เท่านั้น (localStorage) ตัวห้องไม่ส่งคำของคุณไปที่ไหน",
+    "What you write in this room stays in this browser only (localStorage). The room itself sends your words nowhere.",
+  ),
+  // Filled from what this page really loaded, so the line stays true on any host.
+  loads: bi("หน้านี้โหลดไฟล์จาก {hosts}", "This page also loads files from {hosts}."),
+  scripts: bi(
+    "สคริปต์จาก {hosts} ทำงานอยู่บนหน้านี้ และอ่านสิ่งที่อยู่บนหน้านี้ได้",
+    "A script from {hosts} runs on this page and can read what is on it.",
+  ),
+  exportBtn: bi("ส่งออกเป็นไฟล์", "Export to a file"),
+  importBtn: bi("นำเข้าจากไฟล์", "Import from a file"),
+  importAsk: bi(
+    "ไฟล์นี้มี {marks} รอย และหลุมหรือเงา {places} แห่ง นำเข้าแทนที่ห้องในเครื่องนี้ไหม",
+    "This file holds {marks} marks and {places} holes or shadows. Import it, replacing the room on this device?",
+  ),
+  importYes: bi("นำเข้า", "Import"),
+  importNo: bi("ยกเลิก", "Cancel"),
+  importBad: bi(
+    "ไฟล์นี้อ่านไม่ได้ หรือไม่ใช่ห้อง Atlas ห้องเดิมยังอยู่ครบ",
+    "This file can't be read, or isn't an Atlas room. Your room is unchanged.",
+  ),
+  imported: bi(
+    "นำเข้าแล้ว ระดับน้ำและทางที่อยากไปต่อจะถามใหม่ตอนนี้",
+    "Imported. The tide, and where you'd like to go, will be asked again now.",
+  ),
 };

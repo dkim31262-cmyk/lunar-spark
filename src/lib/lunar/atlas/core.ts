@@ -4,8 +4,8 @@
 // from the result by scene.ts; the core never scores and never lowers what was earned.
 import { SIT_IDS, type SitId } from "../canon.ts";
 import { messages } from "../i18n.ts";
-import { scanWords } from "./guard.ts";
-import { getMove, LANTERN, MOVES } from "./moves.ts";
+import { askMove, isAsk, scanWords } from "./guard.ts";
+import { getMove, MOVES } from "./moves.ts";
 import {
   STAGES,
   TIDES,
@@ -15,6 +15,7 @@ import {
   type Effect,
   type GuardLevel,
   type GuardReason,
+  type Intent,
   type Landmark,
   type LandmarkKind,
   type Lang,
@@ -51,14 +52,22 @@ const LANTERN_SHORE: Bi = {
   th: "ตะเกียงจะรอจนคุณรู้สึกว่าอยู่พอดีฝั่ง ตอนนี้อยู่ตรงนี้ด้วยกันก่อน จะพักหรือข้ามก็ได้เสมอ",
   en: "The lantern waits until you feel you are on the shore. For now we stay here together; you can rest or skip at any time.",
 };
+const WAIT_SHORE: Bi = {
+  th: "ไปต่อได้เมื่อคุณรู้สึกว่าอยู่พอดีฝั่ง ตอนนี้อยู่ด้วยกันก่อน เลือกใหม่ได้ทุกเมื่อ",
+  en: "We can go on when you feel you are on the shore. For now we stay together; choose again any time.",
+};
 const LANTERN_FULL: Bi = {
   th: "แผนที่เก็บหลุมและเงาไว้หกที่แล้ว ลองส่องที่เดิมอีกครั้งไหม",
   en: "The map already holds six holes and shadows. Shall we light one from before?",
 };
-const NEXT: Partial<Record<Stage, Stage>> = {
-  relate: "reason",
-  reason: "meaning",
-  meaning: "rest",
+/** Luna's own lines outside the moves, listed for the clinical review sheet. */
+export const CORE_LINES: Record<string, Bi> = {
+  LANTERN_WAIT,
+  LANTERN_LATER,
+  LANTERN_TIDE,
+  LANTERN_SHORE,
+  WAIT_SHORE,
+  LANTERN_FULL,
 };
 
 export function createAtlas(): AtlasState {
@@ -70,6 +79,7 @@ export function createAtlas(): AtlasState {
     stageTurns: 0,
     sinceTide: 0,
     tide: "unknown",
+    intent: null,
     heard: BASE.heard,
     clarity: BASE.clarity,
     openness: BASE.openness,
@@ -94,8 +104,9 @@ export function createAtlas(): AtlasState {
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const round = (n: number) => Math.round(n * 1000) / 1000;
-/** Layers only rise. A turn can add, never take away. */
-const up = (cur: number, d?: number) => (d && d > 0 ? round(clamp01(cur + d)) : cur);
+/** A mirror moves only on the person's own report, up or down. Nothing else moves it. */
+const mirrorTo = (cur: number, d: number | undefined, report: boolean) =>
+  report && d ? round(clamp01(cur + d)) : cur;
 const rough = (t: Tide) => t === "high" || t === "low";
 const keep = (st: Stage): Stage =>
   st === "arrive" || st === "rest" || st === "door" ? "relate" : st;
@@ -108,6 +119,15 @@ const calm = (st: Stage): Stage => (deep(st) ? "relate" : keep(st));
  * Nothing ever asks the person to say "shore"; rest, skip and the human door always work.
  */
 export const ready = (s: AtlasState) => s.tide === "shore" && !s.afterDoor;
+/** The stage an intention leads to. */
+const intentStage = (i: Intent): Stage => (i === "reason" ? "reason" : "meaning");
+/**
+ * A deeper layer is open only when both hold: readiness (a shore named now) and intention (the
+ * person chose this layer). Heard, clarity and openness play no part, and neither does the
+ * number of answers.
+ */
+export const open = (s: AtlasState, st: Stage) =>
+  !deep(st) || (ready(s) && s.intent !== null && intentStage(s.intent) === st);
 const isTide = (t: unknown): t is Tide => (TIDES as readonly unknown[]).includes(t);
 const isStage = (t: unknown): t is Stage => (STAGES as readonly unknown[]).includes(t);
 
@@ -147,13 +167,16 @@ function litLandmark(s: AtlasState): Landmark | undefined {
   return s.lit ? s.landmarks.find((l) => l.id === s.lit) : undefined;
 }
 
-function apply(s: AtlasState, eff: Effect, at?: { move: string; reply: string }) {
-  s.heard = up(s.heard, eff.heard);
-  s.clarity = up(s.clarity, eff.clarity);
-  s.openness = up(s.openness, eff.openness);
+function apply(s: AtlasState, eff: Effect, at?: { move: string; reply: string }, report = false) {
+  s.heard = mirrorTo(s.heard, eff.heard, report);
+  s.clarity = mirrorTo(s.clarity, eff.clarity, report);
+  s.openness = mirrorTo(s.openness, eff.openness, report);
+  if (eff.choose) s.intent = eff.choose === "stay" ? null : eff.choose;
   if (eff.tide) {
     const steadying = s.stage === "regulate";
     s.tide = eff.tide;
+    // Not on the shore now: a choice to go deeper is let go; it can be made again later.
+    if (eff.tide !== "shore") s.intent = null;
     if (eff.tide === "shore") s.streak = 0;
     else if (rough(eff.tide) && steadying) s.streak += 1;
   }
@@ -161,7 +184,7 @@ function apply(s: AtlasState, eff: Effect, at?: { move: string; reply: string })
   if (typeof eff.streak === "number") s.streak = eff.streak;
   if (eff.flag === "should") s.should = true;
   if (eff.flag === "heavier") s.heavier += 1;
-  if (eff.guard === "now") s.guard = { level: "now", reason: "asked" };
+  if (eff.guard === "now") s.guard = { level: "now", reason: eff.why ?? "asked" };
   if (eff.guard === "open") s.guard = { level: "open", reason: null };
   if (eff.landmark) s.pendingKind = eff.landmark;
   const lm = litLandmark(s);
@@ -184,7 +207,7 @@ function relight(s: AtlasState): AtlasState | null {
 function show(s: AtlasState, id: string, stage: Stage): AtlasState {
   // The one door into reason and meaning. Every road (progress, then-chains, revisits, the
   // lantern, the Compass, skip, a spent pool, a return from the door) comes through here.
-  if (deep(stage) && !ready(s)) return hold(s);
+  if (deep(stage) && !open(s, stage)) return hold(s);
   if (stage !== s.stage) {
     s.stage = stage;
     s.stageTurns = 0;
@@ -192,6 +215,8 @@ function show(s: AtlasState, id: string, stage: Stage): AtlasState {
     s.stageTurns += 1;
   }
   s.move = id;
+  // The crossroads asks afresh: an earlier choice does not carry past it, even on a skip.
+  if (id === "crossroads") s.intent = null;
   s.used = [...s.used, id].slice(-60);
   s.sinceTide = id === "tide" ? 0 : s.sinceTide + 1;
   s.inputOpen = false;
@@ -199,6 +224,7 @@ function show(s: AtlasState, id: string, stage: Stage): AtlasState {
 }
 
 function toRest(s: AtlasState): AtlasState {
+  s.intent = null;
   s.streak = 0;
   s.heavier = 0;
   s.compass = false;
@@ -220,58 +246,64 @@ function toDoor(s: AtlasState, level: "now" | "human"): AtlasState {
   return show(s, "door", "door");
 }
 
-function progress(s: AtlasState): Stage {
-  if (s.stage === "relate") return s.heard >= 0.6 ? "reason" : "relate";
-  if (s.stage === "reason") return s.clarity >= 0.6 ? "meaning" : "reason";
-  if (s.stage === "meaning") return s.openness >= 0.75 ? "rest" : "meaning";
-  return "relate";
-}
-
 /** A tide check is due: never asked while unknown, or six moves since the last one. */
 const tideDue = (s: AtlasState) =>
   (s.tide === "unknown" && !s.used.includes("tide")) || s.sinceTide >= 6;
 
 /**
- * Not ready for reason or meaning: steady on a rough tide, check the tide when a check is due,
- * otherwise keep company in relate. Never calls itself, never opens a deeper layer.
+ * A deeper layer is not open. On a rough tide, steady. If the person chose to go deeper, check
+ * the tide when a check is due; otherwise let the choice go with a word, and keep company in
+ * relate. Never calls itself, never opens a deeper layer, never insists on "shore".
  */
 function hold(s: AtlasState): AtlasState {
-  if (rough(s.tide)) return pick(s, "regulate");
-  if (!s.afterDoor && tideDue(s)) return show(s, "tide", "relate");
+  if (rough(s.tide)) {
+    s.intent = null;
+    return pick(s, "regulate");
+  }
+  if (s.intent && !s.afterDoor && tideDue(s)) return show(s, "tide", "relate");
+  if (s.intent) {
+    s.ack = s.ack ?? WAIT_SHORE;
+    s.intent = null;
+  }
   return pick(s, "relate");
 }
 
 function pick(s: AtlasState, stage: Stage): AtlasState {
   if (stage === "rest") return toRest(s);
-  if (deep(stage) && !ready(s)) return hold(s);
+  if (deep(stage) && !open(s, stage)) return hold(s);
   const pool = MOVES.filter((m) => m.stage === stage && (m.auto ? m.auto(s) : true)).sort(
     (a, b) => a.priority - b.priority,
   );
   const fresh = pool.find((m) => !s.used.includes(m.id));
   if (fresh) return show(s, fresh.id, stage);
-  // Regulate always comes round again; so does relate while the deeper layers wait for a shore.
-  if (stage === "regulate" || (stage === "relate" && !ready(s) && !s.afterDoor)) {
-    if (!pool.length) return toRest(s);
+  const again = () => {
     const last = (id: string) => s.used.lastIndexOf(id);
-    const again = [...pool].sort((a, b) => last(a.id) - last(b.id))[0];
-    return show(s, again.id, stage);
+    return [...pool].sort((a, b) => last(a.id) - last(b.id))[0];
+  };
+  if (stage === "regulate") return pool.length ? show(s, again().id, stage) : toRest(s);
+  if (stage === "relate") {
+    // After a danger door the visit keeps company, then rests. Otherwise the person chooses:
+    // the crossroads is offered, and between offers relate keeps company again.
+    if (s.afterDoor || !pool.length) return toRest(s);
+    if (!s.used.slice(-6).includes("crossroads")) return show(s, "crossroads", "relate");
+    return show(s, again().id, stage);
   }
-  const next = NEXT[stage];
-  if (!next || (s.afterDoor && next !== "rest")) return toRest(s);
-  if (deep(next) && tideDue(s)) return show(s, "tide", stage);
-  return pick(s, next);
+  // The chosen layer is complete. Nothing moves on by itself: the person chooses again.
+  s.intent = null;
+  return show(s, "crossroads", "relate");
 }
 
 /** Sequence law: the guard first, then the tide gate, then regulate → relate → reason → meaning. */
 function route(s: AtlasState, eff: Effect): AtlasState {
   if (s.guard.level === "now") return toDoor(s, "now");
-  if (s.guard.level === "ask") return show(s, "ask", keep(s.stage));
+  if (s.guard.level === "ask") return show(s, askMove(s.guard.reason), keep(s.stage));
   if (s.heavier >= 2) {
     s.heavier = 0;
     s.guard = { level: "pause", reason: "loop" };
     return show(s, "pause", "regulate");
   }
-  if (eff.revisit && ready(s)) {
+  if (eff.revisit && ready(s) && s.intent) {
+    s.intent = "meaning";
     const lit = relight(s);
     if (lit) return lit;
   }
@@ -290,8 +322,13 @@ function route(s: AtlasState, eff: Effect): AtlasState {
     return pick(s, "regulate");
   }
   if (s.guard.level === "pause") s.guard = { level: "open", reason: null };
-  const target: Stage = eff.next ?? progress(s);
-  if (deep(target) && !ready(s)) return hold(s);
+  // A lantern chosen before the tide was named opens on the lantern's own question.
+  if (s.intent === "lantern" && ready(s)) {
+    s.intent = "meaning";
+    return show(s, "notice", "meaning");
+  }
+  const target: Stage = eff.next ?? (s.intent ? intentStage(s.intent) : "relate");
+  if (deep(target) && !open(s, target)) return hold(s);
   // Ready, but a check-in is due: ask without losing the layer the person reached.
   if (deep(target) && tideDue(s)) return show(s, "tide", keep(s.stage));
   return pick(s, target);
@@ -325,7 +362,7 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
       }
       s.turn += 1;
       if (reply.mark) addMark(s, reply.mark, reply.label.en, reply.label);
-      apply(s, reply.effect, { move: move.id, reply: reply.id });
+      apply(s, reply.effect, { move: move.id, reply: reply.id }, reply.report === true);
       if (reply.ack) s.ack = reply.ack;
       if (reply.action === "rest") return toRest(s);
       if (reply.action === "door") return toDoor(s, "human");
@@ -348,8 +385,13 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
         return toDoor(s, "now");
       }
       if (scan.level === "ask") {
-        s.guard = { level: "ask", reason: "ask" };
-        return show(s, "ask", keep(s.stage));
+        s.guard = { level: "ask", reason: scan.reason };
+        return show(s, askMove(scan.reason), keep(s.stage));
+      }
+      // Words about someone else at risk: the door opens for them, and stays open for the person.
+      if (scan.level === "other") {
+        s.guard = { level: "human", reason: "other" };
+        return toDoor(s, "human");
       }
       if (move?.words?.creates === "landmark") {
         if (s.landmarks.length >= MAX_LANDMARKS) {
@@ -381,7 +423,7 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
       return route(s, {});
     }
     case "skip": {
-      if (!s.move || s.move === "ask" || s.move === "rest" || s.stage === "door") return prev;
+      if (!s.move || isAsk(s.move) || s.move === "rest" || s.stage === "door") return prev;
       s.turn += 1;
       s.inputOpen = false;
       s.ack = { th: "ข้ามได้เสมอ", en: "Skipping is always allowed." };
@@ -426,19 +468,20 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
         s.guard = { level: "human", reason: "human" };
         return show(s, "lane", "relate");
       }
-      if (sig.outcome === "worse_for_me") return show(s, "tide", keep(s.stage));
-      s.clarity = up(s.clarity, 0.05);
-      s.openness = up(s.openness, 0.05);
-      return route(s, { next: "meaning" });
+      if (sig.outcome === "worse_for_me") return show(s, "tide", calm(s.stage));
+      // An experiment proves nothing about the person. Back to the crossroads: they choose.
+      s.intent = null;
+      return show(s, "crossroads", "relate");
     }
     case "compass-close": {
       if (!s.compass) return prev;
       s.compass = false;
       s.turn += 1;
-      return route(s, { next: "meaning" });
+      s.intent = null;
+      return show(s, "crossroads", "relate");
     }
     case "lantern": {
-      if (s.stage === "arrive" || s.stage === "door" || s.move === "ask") return prev;
+      if (s.stage === "arrive" || s.stage === "door" || isAsk(s.move)) return prev;
       s.turn += 1;
       s.inputOpen = false;
       s.compass = false;
@@ -450,6 +493,8 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
         s.ack = LANTERN_WAIT;
         return route(s, {});
       }
+      // Pressing the lantern is the person's own choice to look.
+      s.intent = "lantern";
       if (!ready(s)) {
         // Unknown tide: check it once (or when a check is due), then wait without insisting.
         if (tideDue(s)) {
@@ -459,15 +504,16 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
         s.ack = LANTERN_SHORE;
         return hold(s);
       }
+      s.intent = "meaning";
       return show(s, "notice", "meaning");
     }
     case "new-visit": {
       const n = createAtlas();
       n.visit = s.visit + 1;
       n.turn = s.turn;
+      // The soul's record crosses visits; today's tide, choices and mirrors start fresh.
       n.marks = s.marks;
       n.landmarks = s.landmarks;
-      n.openness = round(Math.max(BASE.openness, s.openness * 0.85));
       return n;
     }
   }
@@ -554,13 +600,23 @@ export function normalizeAtlas(raw: unknown): AtlasState {
   let move = typeof r.move === "string" && getMove(r.move) ? r.move : null;
   let stage: Stage = isStage(r.stage) ? r.stage : "arrive";
   if (!move) stage = "arrive";
-  const tide: Tide = isTide(r.tide) ? r.tide : "unknown";
-  const afterDoor = r.afterDoor === true;
-  // A room saved without a named shore (or after a danger door) never reopens inside reason or
-  // meaning: it starts again at the arrival, keeping its marks, landmarks and layers.
-  if (deep(stage) && (tide !== "shore" || afterDoor)) {
+  // Past readiness is not present readiness. A restored or resumed room never brings back the
+  // tide or a choice to go deeper: the person names them again, now. Marks, landmarks and the
+  // mirrors of what they said are kept.
+  const tide: Tide = "unknown";
+  let afterDoor = r.afterDoor === true;
+  if (deep(stage)) {
     stage = "arrive";
     move = null;
+  }
+  // A room left at the danger door comes back gently: the arrival, the door one tap away, and the
+  // rest of the visit keeping company only. An unanswered direct question is asked again.
+  let guardLevel = level;
+  if (level === "now") {
+    stage = "arrive";
+    move = null;
+    afterDoor = true;
+    guardLevel = "human";
   }
   const from =
     r.doorFrom && typeof r.doorFrom === "object" ? (r.doorFrom as Record<string, unknown>) : null;
@@ -599,6 +655,7 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     stageTurns: int(r.stageTurns, 0),
     sinceTide: int(r.sinceTide, 0),
     tide,
+    intent: null,
     heard: num(r.heard, BASE.heard),
     clarity: num(r.clarity, BASE.clarity),
     openness: num(r.openness, BASE.openness),
@@ -611,7 +668,10 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     streak: int(r.streak, 0),
     heavier: int(r.heavier, 0),
     should: r.should === true,
-    guard: { level, reason: level === "open" ? null : ((g.reason as GuardReason) ?? null) },
+    guard: {
+      level: guardLevel,
+      reason: guardLevel === "open" ? null : ((g.reason as GuardReason) ?? null),
+    },
     afterDoor,
     doorFrom:
       from && isStage(from.stage)
@@ -635,11 +695,10 @@ export function partnerHint(raw: unknown): PartnerHint | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (!isStage(r.stage) || !isTide(r.tide) || r.stage === "arrive") return null;
-  // The live Partner keeps the same readiness gate as the room.
-  const held = deep(r.stage) && (r.tide !== "shore" || r.afterDoor === true);
-  const stage: Stage = held ? "relate" : r.stage;
-  const lantern = !held && typeof r.move === "string" && LANTERN.has(r.move);
-  return lantern ? { stage, tide: r.tide, lantern } : { stage, tide: r.tide };
+  // A stored room is the past. The live Partner is never told to go deeper than relate from it,
+  // so the hint can only make the Partner gentler, never push it into reason or meaning.
+  const stage: Stage = deep(r.stage) ? "relate" : r.stage;
+  return { stage, tide: r.tide };
 }
 
 /** One line for the Healing Partner's system prompt: the live model obeys the sequence law too. */

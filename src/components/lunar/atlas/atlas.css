@@ -449,6 +449,26 @@
   padding-top: 12px;
   border-top: 1px solid rgba(88, 68, 38, 0.2);
 }
+.atl-data {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(109, 90, 64, 0.18);
+}
+.atl-save,
+.atl-privacy {
+  margin: 0 0 4px;
+  color: #6d5a40;
+  font:
+    400 0.8rem/1.5 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-save:empty {
+  display: none;
+}
+.atl-privacy {
+  color: #7d6b50;
+}
 .atl-reset {
   margin-top: 2px;
   display: flex;
