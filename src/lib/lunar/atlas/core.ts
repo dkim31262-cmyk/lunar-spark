@@ -47,6 +47,10 @@ const LANTERN_TIDE: Bi = {
   th: "ก่อนถือตะเกียง ขอดูระดับน้ำก่อน",
   en: "Before we hold the lantern, let's check the tide.",
 };
+const LANTERN_SHORE: Bi = {
+  th: "ตะเกียงจะรอจนคุณรู้สึกว่าอยู่พอดีฝั่ง ตอนนี้อยู่ตรงนี้ด้วยกันก่อน จะพักหรือข้ามก็ได้เสมอ",
+  en: "The lantern waits until you feel you are on the shore. For now we stay here together; you can rest or skip at any time.",
+};
 const LANTERN_FULL: Bi = {
   th: "แผนที่เก็บหลุมและเงาไว้หกที่แล้ว ลองส่องที่เดิมอีกครั้งไหม",
   en: "The map already holds six holes and shadows. Shall we light one from before?",
@@ -95,6 +99,15 @@ const up = (cur: number, d?: number) => (d && d > 0 ? round(clamp01(cur + d)) : 
 const rough = (t: Tide) => t === "high" || t === "low";
 const keep = (st: Stage): Stage =>
   st === "arrive" || st === "rest" || st === "door" ? "relate" : st;
+const deep = (st: Stage) => st === "reason" || st === "meaning";
+/** A tide check is labelled with a calm stage: never reason or meaning. */
+const calm = (st: Stage): Stage => (deep(st) ? "relate" : keep(st));
+/**
+ * Readiness: reason and meaning open only on a shore the person named themselves. Unknown,
+ * high and low tide stay with attunement, and after a danger door the visit stays gentle.
+ * Nothing ever asks the person to say "shore"; rest, skip and the human door always work.
+ */
+export const ready = (s: AtlasState) => s.tide === "shore" && !s.afterDoor;
 const isTide = (t: unknown): t is Tide => (TIDES as readonly unknown[]).includes(t);
 const isStage = (t: unknown): t is Stage => (STAGES as readonly unknown[]).includes(t);
 
@@ -169,6 +182,9 @@ function relight(s: AtlasState): AtlasState | null {
 }
 
 function show(s: AtlasState, id: string, stage: Stage): AtlasState {
+  // The one door into reason and meaning. Every road (progress, then-chains, revisits, the
+  // lantern, the Compass, skip, a spent pool, a return from the door) comes through here.
+  if (deep(stage) && !ready(s)) return hold(s);
   if (stage !== s.stage) {
     s.stage = stage;
     s.stageTurns = 0;
@@ -211,24 +227,38 @@ function progress(s: AtlasState): Stage {
   return "relate";
 }
 
-const needsTide = (s: AtlasState) =>
+/** A tide check is due: never asked while unknown, or six moves since the last one. */
+const tideDue = (s: AtlasState) =>
   (s.tide === "unknown" && !s.used.includes("tide")) || s.sinceTide >= 6;
+
+/**
+ * Not ready for reason or meaning: steady on a rough tide, check the tide when a check is due,
+ * otherwise keep company in relate. Never calls itself, never opens a deeper layer.
+ */
+function hold(s: AtlasState): AtlasState {
+  if (rough(s.tide)) return pick(s, "regulate");
+  if (!s.afterDoor && tideDue(s)) return show(s, "tide", "relate");
+  return pick(s, "relate");
+}
 
 function pick(s: AtlasState, stage: Stage): AtlasState {
   if (stage === "rest") return toRest(s);
+  if (deep(stage) && !ready(s)) return hold(s);
   const pool = MOVES.filter((m) => m.stage === stage && (m.auto ? m.auto(s) : true)).sort(
     (a, b) => a.priority - b.priority,
   );
   const fresh = pool.find((m) => !s.used.includes(m.id));
   if (fresh) return show(s, fresh.id, stage);
-  if (stage === "regulate" && pool.length) {
+  // Regulate always comes round again; so does relate while the deeper layers wait for a shore.
+  if (stage === "regulate" || (stage === "relate" && !ready(s) && !s.afterDoor)) {
+    if (!pool.length) return toRest(s);
     const last = (id: string) => s.used.lastIndexOf(id);
     const again = [...pool].sort((a, b) => last(a.id) - last(b.id))[0];
     return show(s, again.id, stage);
   }
   const next = NEXT[stage];
   if (!next || (s.afterDoor && next !== "rest")) return toRest(s);
-  if ((next === "reason" || next === "meaning") && needsTide(s)) return show(s, "tide", stage);
+  if (deep(next) && tideDue(s)) return show(s, "tide", stage);
   return pick(s, next);
 }
 
@@ -241,7 +271,7 @@ function route(s: AtlasState, eff: Effect): AtlasState {
     s.guard = { level: "pause", reason: "loop" };
     return show(s, "pause", "regulate");
   }
-  if (eff.revisit && !rough(s.tide) && !s.afterDoor) {
+  if (eff.revisit && ready(s)) {
     const lit = relight(s);
     if (lit) return lit;
   }
@@ -260,10 +290,10 @@ function route(s: AtlasState, eff: Effect): AtlasState {
     return pick(s, "regulate");
   }
   if (s.guard.level === "pause") s.guard = { level: "open", reason: null };
-  let target: Stage = eff.next ?? progress(s);
-  if (s.afterDoor && (target === "reason" || target === "meaning")) target = "relate";
-  if ((target === "reason" || target === "meaning") && needsTide(s))
-    return show(s, "tide", keep(s.stage));
+  const target: Stage = eff.next ?? progress(s);
+  if (deep(target) && !ready(s)) return hold(s);
+  // Ready, but a check-in is due: ask without losing the layer the person reached.
+  if (deep(target) && tideDue(s)) return show(s, "tide", keep(s.stage));
   return pick(s, target);
 }
 
@@ -420,9 +450,14 @@ export function step(prev: AtlasState, sig: Signal): AtlasState {
         s.ack = LANTERN_WAIT;
         return route(s, {});
       }
-      if (s.tide === "unknown" && !s.used.includes("tide")) {
-        s.ack = LANTERN_TIDE;
-        return show(s, "tide", keep(s.stage));
+      if (!ready(s)) {
+        // Unknown tide: check it once (or when a check is due), then wait without insisting.
+        if (tideDue(s)) {
+          s.ack = LANTERN_TIDE;
+          return show(s, "tide", calm(s.stage));
+        }
+        s.ack = LANTERN_SHORE;
+        return hold(s);
       }
       return show(s, "notice", "meaning");
     }
@@ -516,9 +551,17 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     : [];
   const g = (r.guard && typeof r.guard === "object" ? r.guard : {}) as Record<string, unknown>;
   const level = LEVELS.includes(g.level as GuardLevel) ? (g.level as GuardLevel) : "open";
-  const move = typeof r.move === "string" && getMove(r.move) ? r.move : null;
+  let move = typeof r.move === "string" && getMove(r.move) ? r.move : null;
   let stage: Stage = isStage(r.stage) ? r.stage : "arrive";
   if (!move) stage = "arrive";
+  const tide: Tide = isTide(r.tide) ? r.tide : "unknown";
+  const afterDoor = r.afterDoor === true;
+  // A room saved without a named shore (or after a danger door) never reopens inside reason or
+  // meaning: it starts again at the arrival, keeping its marks, landmarks and layers.
+  if (deep(stage) && (tide !== "shore" || afterDoor)) {
+    stage = "arrive";
+    move = null;
+  }
   const from =
     r.doorFrom && typeof r.doorFrom === "object" ? (r.doorFrom as Record<string, unknown>) : null;
   const landmarks: Landmark[] = Array.isArray(r.landmarks)
@@ -555,7 +598,7 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     stage,
     stageTurns: int(r.stageTurns, 0),
     sinceTide: int(r.sinceTide, 0),
-    tide: isTide(r.tide) ? r.tide : "unknown",
+    tide,
     heard: num(r.heard, BASE.heard),
     clarity: num(r.clarity, BASE.clarity),
     openness: num(r.openness, BASE.openness),
@@ -569,7 +612,7 @@ export function normalizeAtlas(raw: unknown): AtlasState {
     heavier: int(r.heavier, 0),
     should: r.should === true,
     guard: { level, reason: level === "open" ? null : ((g.reason as GuardReason) ?? null) },
-    afterDoor: r.afterDoor === true,
+    afterDoor,
     doorFrom:
       from && isStage(from.stage)
         ? {
@@ -592,8 +635,11 @@ export function partnerHint(raw: unknown): PartnerHint | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (!isStage(r.stage) || !isTide(r.tide) || r.stage === "arrive") return null;
-  const lantern = typeof r.move === "string" && LANTERN.has(r.move);
-  return lantern ? { stage: r.stage, tide: r.tide, lantern } : { stage: r.stage, tide: r.tide };
+  // The live Partner keeps the same readiness gate as the room.
+  const held = deep(r.stage) && (r.tide !== "shore" || r.afterDoor === true);
+  const stage: Stage = held ? "relate" : r.stage;
+  const lantern = !held && typeof r.move === "string" && LANTERN.has(r.move);
+  return lantern ? { stage, tide: r.tide, lantern } : { stage, tide: r.tide };
 }
 
 /** One line for the Healing Partner's system prompt: the live model obeys the sequence law too. */

@@ -945,6 +945,32 @@
 .atl-map .atl-muted {
   color: #8b9aa8;
 }
+.atl-credits {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.atl-credits-line {
+  margin: 0 0 10px;
+  font:
+    600 0.95rem/1.6 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-credits-roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font:
+    400 0.88rem/1.6 Manrope,
+    "Noto Sans Thai",
+    sans-serif;
+}
+.atl-credits-roles b {
+  font-weight: 600;
+}
 @media (max-width: 900px) {
   .atl-stage {
     grid-template-columns: minmax(0, 1fr);

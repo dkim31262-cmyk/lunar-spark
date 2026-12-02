@@ -76,11 +76,22 @@ Door lines come from the house i18n (`messages[lang].human.lines`): **1669**, **
 
 Re-checked 2 Dec 2569 (2026) for launch: the Samaritans line **02-113-6789 answers daily 12:00–22:00 only** (samaritansthai.com contact page), and **1323 answers 24 hours** (Department of Mental Health). The door now shows those hours in all five locales, the Partner prompt sends people to 1669 or 1323 at any hour, and `CONTINUE.md` no longer lists 1413. · ตรวจซ้ำก่อนเปิดตัว: สะมาริตันส์รับสายทุกวัน 12:00–22:00 น. เท่านั้น ส่วน 1323 รับสาย 24 ชั่วโมง ประตูจึงบอกเวลาไว้ทุกภาษา
 
+## Readiness and corrections · ประตูความพร้อมและการแก้คำ (2 ธ.ค. 2569)
+
+Pakin (ChatGPT) reviewed commit `6b01824` and handed over two findings. Both reproduced in the TypeScript source:
+
+- **P0, readiness.** Arriving on an unknown tide, then lantern → "not sure" → lantern, led to `meaning/notice` while the tide was still unknown. The gate only asked whether the tide had been *asked*, not whether the person had *named a shore*. Skip and closing the Compass leaked the same way. A random walk entered reason or meaning off the shore in 134 of 400 walks; now 0.
+- **P1, corrections.** "Not quite" added `heard` +0.10 and the corrected word +0.25 (lamp 0.41 → 0.48 → 0.65), so a correction counted as being understood and pushed toward reason. Now Luna says it has taken the word (`TAKEN`), and the room does not brighten or darken for it.
+- **Validation** no longer says "anyone carrying this much would be tired" (it assumed what the person carries) and can be answered with "not quite".
+
+ตะเกียงและชั้นคิด/ความหมายรอจนเจ้าของใจบอกเองว่าอยู่พอดีฝั่ง ระหว่างนั้นอยู่ด้วยกันในชั้นเชื่อม พัก ข้าม และประตูคนจริงใช้ได้เสมอ และการแก้คำของ Luna เป็นคำขอบคุณ ไม่ใช่แสงที่สว่างขึ้น
+
 ## Invariants (tested in `atlas.test.ts`) · กติกาที่มีการทดสอบ
 
 - A mirror, not a score: the room and mirror strip show words and pictures only.
 - No punishment: within a visit heart, mind and spirit never go down (600-step random walk).
-- The tide is named, never inferred. No reasoning before it is named.
+- The tide is named, never inferred. **Readiness:** reason and meaning open only on a shore the person named (`ready()` in `core.ts`), never on an unknown, high or low tide, and never after a danger door. Every road goes through one gate in `show()`: progress, then-chains, revisits, the lantern, the Compass, skip, a spent pool, a return from the door, a restored room and the Partner hint. Answering "not sure" is never pushed toward "shore" (300 seeded walks).
+- A correction is taken in words, never counted as being heard: "not quite" and the corrected word leave `heard` and the lamp where they were, and only the person's own yes raises them.
 - Danger words never become stars or holes. After a danger door the visit stays in regulate and relate, and the lantern waits.
 - Holes and shadows are never filled, dissolved, removed or renamed by Luna; only the person gives a verdict.
 - The direct question cannot be skipped past.

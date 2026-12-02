@@ -421,7 +421,53 @@ partnerLine(hint) → one line for the
             </p>
           </div>
         </div>
+        <div className="atl-credits" role="group" aria-labelledby="atl-credits-title">
+          <h3 className="atl-h3" id="atl-credits-title">
+            <Tx t={bi("ผู้จัดทำ", "Credits")} view={view} />
+          </h3>
+          <p className="atl-credits-line">
+            จัดทำโดย Dr. BlueGray (นพ. นครินทร์ คงเจาะ, ว.66343) × พี่ซาน
+          </p>
+          <ul className="atl-credits-roles">
+            {CREDITS.map((c) => (
+              <li key={c.who.en}>
+                <b>
+                  <Tx t={c.who} view={view} inline />
+                </b>{" "}
+                <Tx t={c.role} view={view} inline />
+              </li>
+            ))}
+          </ul>
+          <p className="atl-muted atl-small">
+            © 2569 (2026) นายแพทย์นครินทร์ คงเจาะ ว.66343 · สงวนลิขสิทธิ์ · All rights reserved
+          </p>
+        </div>
       </div>
     </section>
   );
 }
+
+/** Who made what, by role (Moon's credit rule: maker line first, then each hand by its part). */
+const CREDITS: { who: Bi; role: Bi }[] = [
+  {
+    who: bi("มุน · Dr. BlueGray", "Moon · Dr. BlueGray"),
+    role: bi(
+      "แนวคิด เจตนา หลักหลุมและเงา และคำตัดสินสุดท้าย",
+      "concept, intent, the principle of holes and shadows, and the final say",
+    ),
+  },
+  {
+    who: bi("พี่ซาน · Claude (Anthropic)", "P'San · Claude (Anthropic)"),
+    role: bi(
+      "ออกแบบและพัฒนา Luna Core ห้อง ตะเกียง และเครื่องมือ Compass",
+      "designed and built Luna Core, the room, the lantern and the Compass instrument",
+    ),
+  },
+  {
+    who: bi("ภาคิน · ChatGPT", "Pakin · ChatGPT"),
+    role: bi(
+      "ตรวจกลไกและส่งต่องาน 2 ธ.ค. 2569 (ประตูความพร้อม การแก้คำ) พร้อม Creative Roadmap",
+      "reviewed the mechanics and handed over on 2 Dec 2026 (the readiness gate, corrections), with the Creative Roadmap",
+    ),
+  },
+];

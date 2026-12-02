@@ -88,6 +88,9 @@ const VALUE_ACK = bi(
   "What you care about becomes the brightest star on the wall.",
 );
 
+/** Luna's acknowledgment of a correction. It is a line on the card, never a rise in the room. */
+const TAKEN = bi("รับคำนี้ไว้แล้ว ขอบคุณที่แก้ให้", "I've taken your word. Thank you for correcting me.");
+
 function chip(id: string, th: string, en: string, reply: Partial<Reply>): Reply {
   return { id, label: bi(th, en), effect: {}, ...reply };
 }
@@ -108,7 +111,7 @@ export const MOVES: Move[] = [
     ),
     replies: [
       chip("yes", "ใช่ ตรงนั้นเลย", "Yes, that's it", { effect: { heard: 0.35 } }),
-      chip("not-quite", "ไม่ใช่ทั้งหมด", "Not quite", { effect: { heard: 0.1, then: "correct" } }),
+      chip("not-quite", "ไม่ใช่ทั้งหมด", "Not quite", { effect: { then: "correct" } }),
       chip("not-yet", "ยังไม่อยากพูด", "I'd rather not say yet", {
         effect: { heard: 0.1, then: "pace" },
       }),
@@ -134,18 +137,18 @@ export const MOVES: Move[] = [
       "Thank you for telling me. If you could change one word of mine, which word is closer?",
     ),
     replies: [
-      chip("tired", "เหนื่อย", "Tired", { effect: { heard: 0.25 }, mark: "feeling" }),
-      chip("angry", "โกรธ", "Angry", { effect: { heard: 0.25 }, mark: "feeling" }),
-      chip("scared", "กลัว", "Scared", { effect: { heard: 0.25 }, mark: "feeling" }),
-      chip("empty", "ว่างเปล่า", "Empty", { effect: { heard: 0.25 }, mark: "feeling" }),
+      chip("tired", "เหนื่อย", "Tired", { mark: "feeling", ack: TAKEN }),
+      chip("angry", "โกรธ", "Angry", { mark: "feeling", ack: TAKEN }),
+      chip("scared", "กลัว", "Scared", { mark: "feeling", ack: TAKEN }),
+      chip("empty", "ว่างเปล่า", "Empty", { mark: "feeling", ack: TAKEN }),
       chip("own", "คำของฉันเอง", "My own word", { input: true }),
     ],
     words: {
       slot: "feeling",
       prompt: bi("คำของคุณเอง", "Your own word"),
       placeholder: bi("เช่น ล้า เคว้ง", "e.g. drained, adrift"),
-      effect: { heard: 0.25 },
-      ack: bi("ได้ยินคำนั้นแล้ว", "I hear that word."),
+      effect: {},
+      ack: TAKEN,
     },
     never: bi(
       "ไม่ยืนยันคำเดาของตัวเอง ไม่บอกว่าเขารู้สึกผิด",
@@ -162,11 +165,12 @@ export const MOVES: Move[] = [
     priority: 2,
     name: bi("ยืนยันว่าความรู้สึกมีเหตุผล", "Validate the feeling"),
     say: bi(
-      "ที่รู้สึกแบบนี้มีเหตุผลของมัน ใครแบกเท่านี้ก็เหนื่อยเหมือนกัน คุณไม่ได้มากเกินไป",
-      "It makes sense that you feel this. Anyone carrying this much would be tired too. You are not too much.",
+      "ที่รู้สึกแบบนี้มีเหตุผลของมัน คุณไม่ได้มากเกินไป ถ้า Luna เข้าใจตรงไหนไม่ตรง บอกได้เลย",
+      "It makes sense that you feel what you feel. You are not too much. If I have any part of it wrong, tell me.",
     ),
     replies: [
       chip("thanks", "ขอบคุณ", "Thank you", { effect: { heard: 0.3 } }),
+      chip("not-quite", "ยังไม่ตรง", "Not quite", { effect: { then: "correct" } }),
       chip("should", "แต่ฉันน่าจะรับมือได้ดีกว่านี้", "But I should cope better", {
         effect: { heard: 0.15, flag: "should", next: "reason" },
       }),

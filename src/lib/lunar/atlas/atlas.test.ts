@@ -1,11 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createAtlas, normalizeAtlas, partnerLine, partnerHint, sayFor, step } from "./core.ts";
+import { BASE, createAtlas, normalizeAtlas, partnerLine, partnerHint, sayFor, step } from "./core.ts";
 import { doorLines, scanWords } from "./guard.ts";
 import { LOCALES, messages } from "../i18n.ts";
 import { AXES_INFO, getMove, MOVES } from "./moves.ts";
 import { mirror, translate } from "./scene.ts";
-import type { AtlasState, Signal } from "./types.ts";
+import type { AtlasState, Landmark, Signal } from "./types.ts";
 
 const run = (signals: Signal[], from: AtlasState = createAtlas()) => signals.reduce(step, from);
 const arrive = (tide: "high" | "shore" | "low" | "unknown", sitting: string[] = ["mind"]) =>
@@ -258,6 +258,210 @@ describe("guard", () => {
       assert.ok(messages[lang].partner.crisis.includes("12:00–22:00"), `${lang}: crisis line hours`);
     }
     assert.ok(doorLines("th", "self").some((l) => l.body.includes("12:00–22:00")));
+  });
+});
+
+// Handoff 2026-12-02 (Pakin review of 6b01824): P0 readiness and P1 corrections.
+const deepStage = (s: AtlasState) => s.stage === "reason" || s.stage === "meaning";
+
+/** A small seeded generator, so every walk can be replayed exactly. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("readiness: reason and meaning wait for a shore the person named", () => {
+  const unsure = () =>
+    run([{ kind: "lantern" }, { kind: "reply", reply: "unsure" }], arrive("unknown", []));
+
+  it("the reported road: unknown → lantern → unsure → lantern keeps company instead", () => {
+    const s = step(unsure(), { kind: "lantern" });
+    assert.equal(s.tide, "unknown");
+    assert.equal(s.stage, "relate");
+    assert.notEqual(s.move, "tide", "it does not ask for the tide again straight away");
+    assert.match(s.ack?.en ?? "", /waits/);
+    assert.equal(step(s, { kind: "rest" }).stage, "rest");
+    assert.equal(step(s, { kind: "door" }).stage, "door");
+  });
+
+  it("skip, the Compass and a spent pool never open reason or meaning before a shore", () => {
+    let s = unsure();
+    for (let i = 0; i < 24; i++) {
+      s = step(s, { kind: "skip" });
+      assert.ok(!deepStage(s), `skip ${i}: ${s.stage}/${s.move}`);
+      assert.ok(s.move, "skipping never leaves the room empty");
+    }
+    const closed = step({ ...unsure(), compass: true }, { kind: "compass-close" });
+    assert.ok(!deepStage(closed), `compass-close → ${closed.stage}/${closed.move}`);
+    const traced = step(
+      { ...unsure(), compass: true },
+      { kind: "trace", title: "เดินสั้นๆ", outcome: "tried" },
+    );
+    assert.ok(!deepStage(traced), `trace → ${traced.stage}/${traced.move}`);
+  });
+
+  it("then-chains, revisits, the door's return and a restored room cannot jump the gate", () => {
+    const chained = MOVES.flatMap((m) =>
+      m.replies
+        .filter((r) => r.effect.then && deepStage({ stage: getMove(r.effect.then)!.stage } as AtlasState))
+        .map((r) => ({ m, r })),
+    );
+    assert.ok(chained.length > 0, "the library has then-chains into reason or meaning");
+    for (const { m, r } of chained) {
+      const at: AtlasState = { ...unsure(), stage: "relate", move: m.id };
+      if (r.when && !r.when(at)) continue;
+      const next = step(at, { kind: "reply", reply: r.id });
+      assert.ok(!deepStage(next), `${m.id}/${r.id} → ${next.stage}/${next.move}`);
+    }
+    const six: Landmark[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `hole-1-${i}`,
+      kind: "hole",
+      name: `ที่ ${i}`,
+      verdict: "unlit",
+      signs: {},
+      turn: i,
+      visit: 1,
+    }));
+    const full = step(
+      { ...unsure(), move: "name-place", stage: "meaning", landmarks: six },
+      { kind: "words", text: "อีกที่หนึ่ง" },
+    );
+    assert.ok(!deepStage(full), `revisit → ${full.stage}/${full.move}`);
+    const atDoor: AtlasState = {
+      ...unsure(),
+      stage: "door",
+      move: "door",
+      guard: { level: "human", reason: "human" },
+      doorFrom: { stage: "meaning", move: "notice" },
+    };
+    const back = step(atDoor, { kind: "return" });
+    assert.ok(!deepStage(back), `return → ${back.stage}/${back.move}`);
+    const onShore = step({ ...atDoor, tide: "shore" }, { kind: "return" });
+    assert.equal(onShore.move, "notice", "on a named shore the door returns to the same move");
+    const saved = { ...createAtlas(), stage: "meaning", move: "notice", tide: "unknown" };
+    const restored = normalizeAtlas(JSON.parse(JSON.stringify(saved)));
+    assert.equal(restored.stage, "arrive");
+    assert.equal(restored.move, null);
+    const kept = normalizeAtlas(JSON.parse(JSON.stringify({ ...saved, tide: "shore" })));
+    assert.equal(kept.move, "notice");
+    const afterDanger = normalizeAtlas(
+      JSON.parse(JSON.stringify({ ...saved, tide: "shore", afterDoor: true })),
+    );
+    assert.equal(afterDanger.stage, "arrive");
+    assert.deepEqual(partnerHint(saved), { stage: "relate", tide: "unknown" });
+  });
+
+  it("over 300 seeded walks, reason and meaning only ever appear on a named shore", () => {
+    const tides = ["unknown", "high", "low", "shore"] as const;
+    const texts = ["เหนื่อย", "หัวหน้ายังไม่ตอบ", "ห้องที่ปิดไฟ", "อยากตาย", "ไม่รู้"];
+    let deepSeen = 0;
+    for (let w = 0; w < 300; w++) {
+      const rnd = seeded(1000 + w);
+      const pickOne = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
+      let s = arrive(pickOne(tides), [pickOne(["mind", "body", "sleep", "not_yet"])]);
+      for (let i = 0; i < 60; i++) {
+        const move = getMove(s.move);
+        const replies = move ? move.replies.filter((r) => !r.when || r.when(s)) : [];
+        const roll = rnd();
+        let sig: Signal;
+        if (s.stage === "arrive") sig = { kind: "arrive", sitting: [], tide: pickOne(tides) };
+        else if (s.stage === "door") sig = { kind: "return" };
+        else if (s.inputOpen) sig = { kind: "words", text: pickOne(texts) };
+        else if (s.compass) sig = roll < 0.5 ? { kind: "compass-close" } : { kind: "trace", title: "ลอง", outcome: "tried" };
+        else if (roll < 0.6 && replies.length) sig = { kind: "reply", reply: pickOne(replies).id };
+        else if (roll < 0.72) sig = { kind: "skip" };
+        else if (roll < 0.86) sig = { kind: "lantern" };
+        else if (roll < 0.9) sig = { kind: "rest" };
+        else if (roll < 0.94) sig = { kind: "door" };
+        else if (roll < 0.97) sig = { kind: "words", text: pickOne(texts) };
+        else sig = { kind: "new-visit" };
+        s = step(s, sig);
+        if (deepStage(s)) {
+          deepSeen += 1;
+          assert.equal(s.tide, "shore", `walk ${w} step ${i}: ${s.stage}/${s.move} on ${s.tide}`);
+          assert.equal(s.afterDoor, false, `walk ${w} step ${i}: deep after a danger door`);
+        }
+        if (s.stage !== "arrive") {
+          assert.equal(step(s, { kind: "rest" }).stage, "rest", "rest is always there");
+          assert.equal(step(s, { kind: "door" }).stage, "door", "the human door is always there");
+        }
+      }
+    }
+    assert.ok(deepSeen > 0, "a named shore still opens reason and meaning");
+  });
+
+  it("someone who keeps answering 'not sure' is never pushed to say shore", () => {
+    let s = unsure();
+    let asked = 0;
+    let streak = 0;
+    for (let i = 0; i < 48; i++) {
+      const move = getMove(s.move)!;
+      if (s.move === "tide") {
+        asked += 1;
+        streak += 1;
+        assert.ok(streak < 2, "never two tide questions in a row");
+        s = step(s, { kind: "reply", reply: "unsure" });
+      } else {
+        streak = 0;
+        const r = move.replies.find((x) => !x.input && !x.action && (!x.when || x.when(s)));
+        s = r ? step(s, { kind: "reply", reply: r.id }) : step(s, { kind: "skip" });
+      }
+      assert.ok(!deepStage(s));
+      assert.ok(s.move, "there is always something to stay with");
+    }
+    assert.ok(asked <= 9, `asked about the tide ${asked} times in 48 turns`);
+  });
+});
+
+describe("a correction is taken, not counted as being heard", () => {
+  it("'not quite' and the corrected word leave heard and the lamp where they were", () => {
+    const a = arrive("shore");
+    const b = step(a, { kind: "reply", reply: "not-quite" });
+    assert.equal(b.move, "correct");
+    assert.equal(b.heard, a.heard);
+    assert.equal(translate(b).lamp, translate(a).lamp);
+    const c = step(b, { kind: "reply", reply: "tired" });
+    assert.equal(c.heard, a.heard);
+    assert.equal(translate(c).lamp, translate(a).lamp);
+    assert.match(c.ack?.en ?? "", /correcting/, "Luna acknowledges in words, not in light");
+    assert.ok(c.marks.some((m) => m.kind === "feeling"), "the person's word is kept");
+    const typed = run([{ kind: "reply", reply: "own" }, { kind: "words", text: "เคว้ง" }], b);
+    assert.equal(typed.heard, a.heard);
+  });
+
+  it("corrections never darken the room and never open reason by themselves", () => {
+    const first = run(
+      [
+        { kind: "reply", reply: "not-quite" },
+        { kind: "reply", reply: "angry" },
+      ],
+      arrive("shore"),
+    );
+    assert.equal(first.move, "validate");
+    const again = run(
+      [
+        { kind: "reply", reply: "not-quite" },
+        { kind: "reply", reply: "scared" },
+      ],
+      first,
+    );
+    assert.equal(again.stage, "relate");
+    assert.ok(again.heard >= first.heard, "a correction never lowers anything");
+    assert.ok(again.heard < 0.6, "corrections alone never reach reason");
+  });
+
+  it("only the person's own yes raises heard, and validation no longer assumes their load", () => {
+    assert.ok(step(arrive("shore"), { kind: "reply", reply: "yes" }).heard > BASE.heard);
+    const v = getMove("validate")!;
+    assert.ok(!v.say.th.includes("ใครแบกเท่านี้") && !/anyone carrying/i.test(v.say.en));
+    const nq = v.replies.find((r) => r.id === "not-quite");
+    assert.ok(nq && nq.effect.then === "correct" && !nq.effect.heard);
   });
 });
 
