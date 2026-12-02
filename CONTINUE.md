@@ -1,3 +1,5 @@
+> Maintenance status · 2026-12-02: This repository is a preserved experimental lineage, not the active production source. Do not start a second production app from these instructions. Obtain the current source handoff from the owner through an authorized channel. The original guidance below is retained for provenance; code and local-data behavior are unchanged.
+
 # CONTINUE · Lunar Spark · one universe
 
 You are entering an **existing living flagship**. Do not start over. Do not invent another house.
